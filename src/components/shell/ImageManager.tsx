@@ -164,7 +164,7 @@ export function ImageManager({
             Галерея пока пуста.
           </p>
         ) : (
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <ul className="grid grid-cols-2 gap-3 @min-[450px]:grid-cols-3">
             {gallery.map((asset, index) => (
               <li
                 key={asset.id}

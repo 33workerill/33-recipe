@@ -9,6 +9,7 @@ import { IDBFactory } from 'fake-indexeddb'
 import { beforeEach, describe, expect, it } from 'vitest'
 import App from '@/App'
 import { RecipeRepository } from '@/features/recipes/data/repository'
+import { DEMO_RECIPE_ID } from '@/features/recipes/data/development-recipe'
 import { ThemeProvider } from '@/theme/theme-provider'
 
 function renderShell() {
@@ -81,6 +82,73 @@ describe('Recipe workspace', () => {
     expect(screen.getByText('семейный')).toBeInTheDocument()
   })
 
+  it('opens the demo from the start screen and reuses it from the library', async () => {
+    renderShell()
+    const navigation = screen.getByRole('navigation', {
+      name: 'Основная навигация',
+    })
+    fireEvent.click(
+      within(screen.getByRole('main')).getByRole('button', {
+        name: 'Добавить тестовый рецепт',
+      }),
+    )
+    expect(
+      await screen.findByRole('textbox', { name: 'Название' }),
+    ).toHaveValue('Пицца Маргарита — ТЕСТ')
+
+    fireEvent.click(
+      within(navigation).getByRole('button', { name: 'Мои рецепты' }),
+    )
+    await screen.findByRole('heading', { level: 1, name: 'Мои рецепты' })
+    expect(await screen.findByRole('article')).toHaveTextContent(
+      'Пицца Маргарита — ТЕСТ',
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Добавить тестовый рецепт' }),
+    )
+    expect(
+      await screen.findByRole('textbox', { name: 'Название' }),
+    ).toHaveValue('Пицца Маргарита — ТЕСТ')
+
+    fireEvent.click(
+      within(navigation).getByRole('button', { name: 'Мои рецепты' }),
+    )
+    await screen.findByRole('heading', { level: 1, name: 'Мои рецепты' })
+    const demoRecords = (await new RecipeRepository().list()).filter(
+      ({ recipe }) => recipe.id === DEMO_RECIPE_ID,
+    )
+    expect(demoRecords).toHaveLength(1)
+  })
+
+  it('keeps editing, live preview and presentation mounted together', async () => {
+    renderShell()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Добавить тестовый рецепт' }),
+    )
+    const title = await screen.findByLabelText('Название')
+    const panel = screen.getByRole('complementary', { name: 'Оформление' })
+    expect(
+      screen.queryByRole('button', { name: 'Предпросмотр' }),
+    ).not.toBeInTheDocument()
+    fireEvent.change(title, { target: { value: 'Новая пицца' } })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Vintage' }))
+    fireEvent.change(within(panel).getByLabelText('Формат'), {
+      target: { value: 'a5-duplex' },
+    })
+    expect(screen.getByLabelText('Название')).toBe(title)
+    expect(title).toHaveValue('Новая пицца')
+    expect(
+      screen.getByRole('complementary', { name: 'Предпросмотр рецепта' }),
+    ).toHaveTextContent('A5 Duplex')
+    expect(within(panel).getByLabelText('Стиль')).toHaveValue('vintage')
+    fireEvent.change(screen.getByLabelText('Перейти к разделу'), {
+      target: { value: 'steps' },
+    })
+    expect(screen.getAllByLabelText('Инструкция')).toHaveLength(6)
+    expect(screen.getByLabelText('Название')).toBe(title)
+    expect(screen.getByLabelText('Формат')).toHaveValue('a5-duplex')
+  })
+
   it('edits groups, fractional amounts, steps and draft status', async () => {
     renderShell()
     fireEvent.click(
@@ -107,14 +175,17 @@ describe('Recipe workspace', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Инструкция' }), {
       target: { value: 'Смешайте\nи выпекайте.' },
     })
+    const temperature = screen.getByRole('textbox', { name: 'Температура, °C' })
+    fireEvent.change(temperature, { target: { value: '−18,5' } })
+    expect(temperature).toHaveAttribute('aria-invalid', 'false')
     expect(screen.getByText('Черновик')).toBeInTheDocument()
     await waitFor(
       () => expect(screen.getByRole('status')).toHaveTextContent('Сохранено'),
       { timeout: 3000 },
     )
-    expect(
-      screen.getByRole('button', { name: 'Экспортировать' }),
-    ).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Экспорт' })).toBeDisabled()
+    const [saved] = await new RecipeRepository().list()
+    expect(saved.recipe.steps[0].temperatureCelsius).toBe(-18.5)
   })
 
   it('supports library search and keeps mobile navigation accessible', async () => {

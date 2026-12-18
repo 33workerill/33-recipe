@@ -44,8 +44,9 @@ export function StepEditor({
       {recipe.steps.map((step, index) => (
         <section
           key={step.id}
+          data-edit-target={step.id}
           aria-label={`Шаг ${index + 1}`}
-          className="rounded-xl border border-border bg-background p-4 sm:p-5"
+          className="rounded-lg bg-background p-3"
         >
           <div className="mb-4 flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">Шаг {index + 1}</h3>
@@ -163,7 +164,7 @@ export function StepEditor({
                 }
               />
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-2 items-end gap-3">
               <NumericField
                 id={`step-duration-${step.id}`}
                 label="Время, мин"
@@ -178,6 +179,7 @@ export function StepEditor({
               <NumericField
                 id={`step-temperature-${step.id}`}
                 label="Температура, °C"
+                min={-273.15}
                 value={step.temperatureCelsius}
                 onChange={(value) =>
                   updateStep(index, (item) => {

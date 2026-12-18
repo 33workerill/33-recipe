@@ -1,60 +1,46 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { AppSidebar, MobileNavigation } from '@/components/shell/AppSidebar'
 import { EditorWorkspace } from '@/components/shell/EditorWorkspace'
 import { PreviewPanel } from '@/components/shell/PreviewPanel'
 import { WorkspacePage } from '@/components/shell/WorkspacePage'
 import type { WorkspaceSection } from '@/components/shell/navigation'
-import { Button } from '@/components/ui/button'
+import { PresentationSettings } from '@/components/shell/PresentationSettings'
 import { NumericValidityContext } from '@/components/shell/numeric-validity-context'
 import { useRecipeWorkspace } from '@/features/recipes/data/use-recipe-workspace'
-
-type WorkspacePanel = 'editor' | 'preview'
+import { useRecipePresentation } from '@/features/recipes/presentation'
 
 function App() {
   const [section, setSection] = useState<WorkspaceSection>('editor')
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-  const [panel, setPanel] = useState<WorkspacePanel>('editor')
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true)
+  const [focusTarget, setFocusTarget] = useState<{ id: string } | null>(null)
   const workspace = useRecipeWorkspace()
+  const [presentation, setPresentation] = useRecipePresentation(
+    workspace.current?.recipe.id,
+  )
 
-  const navigate = (next: WorkspaceSection) => {
-    void workspace
-      .prepareSwitch()
+  // Opening a recipe can finish after another navigation (e.g. while the
+  // library is refreshing). Only the most recent action may switch panels.
+  const navigation = useRef(0)
+  const switchAfter = (
+    operation: Promise<void>,
+    next: WorkspaceSection = 'editor',
+  ) => {
+    const request = ++navigation.current
+    void operation
       .then(() => {
+        if (request !== navigation.current) return
         setSection(next)
-        if (next === 'editor') setPanel('editor')
+        setFocusTarget(null)
       })
       .catch(workspace.reportError)
   }
 
-  const create = () => {
-    void workspace
-      .create()
-      .then(() => {
-        setSection('editor')
-        setPanel('editor')
-      })
-      .catch(workspace.reportError)
-  }
-
-  const open = (id: string) => {
-    void workspace
-      .open(id)
-      .then(() => {
-        setSection('editor')
-        setPanel('editor')
-      })
-      .catch(workspace.reportError)
-  }
-
-  const duplicate = (id: string) => {
-    void workspace
-      .duplicate(id)
-      .then(() => {
-        setSection('editor')
-        setPanel('editor')
-      })
-      .catch(workspace.reportError)
-  }
+  const navigate = (next: WorkspaceSection) =>
+    switchAfter(workspace.prepareSwitch(), next)
+  const create = () => switchAfter(workspace.create())
+  const open = (id: string) => switchAfter(workspace.open(id))
+  const duplicate = (id: string) => switchAfter(workspace.duplicate(id))
+  const addDemoRecipe = () => switchAfter(workspace.addDemoRecipe())
 
   return (
     <div className="flex min-h-svh min-w-0 bg-background text-foreground">
@@ -83,88 +69,79 @@ function App() {
         )}
 
         {section === 'editor' ? (
-          <>
+          <div className={workspace.current ? 'studio-shell' : ''}>
             <div
-              role="group"
-              aria-label="Панель рабочего пространства"
-              className="flex gap-1 border-b border-border px-4 py-3 md:px-8 xl:hidden"
+              className={workspace.current ? 'recipe-studio' : ''}
+              key={workspace.current?.recipe.id}
             >
-              <Button
-                type="button"
-                variant={panel === 'editor' ? 'secondary' : 'ghost'}
-                aria-pressed={panel === 'editor'}
-                onClick={() => setPanel('editor')}
-                className="min-w-0 flex-1"
+              <NumericValidityContext.Provider
+                value={workspace.setInputValidity}
               >
-                Редактор
-              </Button>
-              <Button
-                type="button"
-                variant={panel === 'preview' ? 'secondary' : 'ghost'}
-                aria-pressed={panel === 'preview'}
-                onClick={() => setPanel('preview')}
-                className="min-w-0 flex-1"
-              >
-                Предпросмотр
-              </Button>
-            </div>
-
-            <div className="min-w-0 flex-1 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(350px,38%)]">
-              <div className={panel === 'preview' ? 'hidden xl:block' : ''}>
-                <NumericValidityContext.Provider
-                  value={workspace.setInputValidity}
-                >
-                  <EditorWorkspace
-                    key={workspace.current?.recipe.id ?? 'empty'}
-                    recipe={workspace.current?.recipe ?? null}
-                    status={workspace.status}
-                    error={workspace.error}
-                    onChange={workspace.edit}
-                    onSave={() => {
-                      void workspace.flush().catch(() => undefined)
-                    }}
-                    onCreate={create}
-                    imageUrls={workspace.imageUrls}
-                    onAddImage={workspace.saveImage}
-                    onRemoveImage={workspace.removeImage}
-                    onRemoveStep={workspace.removeStep}
-                    onAltChange={workspace.updateImageAlt}
-                    onReorderImage={(id, offset) =>
-                      workspace.edit((recipe) => {
-                        const gallery = recipe.assets.filter(
-                          (asset) => asset.role === 'gallery',
-                        )
-                        const galleryIndex = gallery.findIndex(
-                          (asset) => asset.id === id,
-                        )
-                        const target = galleryIndex + offset
-                        if (
-                          galleryIndex < 0 ||
-                          target < 0 ||
-                          target >= gallery.length
-                        )
-                          return
-                        const from = recipe.assets.findIndex(
-                          (asset) => asset.id === gallery[galleryIndex].id,
-                        )
-                        const to = recipe.assets.findIndex(
-                          (asset) => asset.id === gallery[target].id,
-                        )
-                        const [asset] = recipe.assets.splice(from, 1)
-                        recipe.assets.splice(to, 0, asset)
-                      })
-                    }
-                  />
-                </NumericValidityContext.Provider>
-              </div>
-              <div className={panel === 'editor' ? 'hidden xl:block' : ''}>
-                <PreviewPanel
+                <EditorWorkspace
+                  key={workspace.current?.recipe.id ?? 'empty'}
                   recipe={workspace.current?.recipe ?? null}
+                  status={workspace.status}
+                  error={workspace.error}
+                  onChange={workspace.edit}
+                  onSave={() => {
+                    void workspace.flush().catch(() => undefined)
+                  }}
+                  onCreate={create}
+                  onAddDemo={addDemoRecipe}
                   imageUrls={workspace.imageUrls}
+                  onAddImage={workspace.saveImage}
+                  onRemoveImage={workspace.removeImage}
+                  onRemoveStep={workspace.removeStep}
+                  onAltChange={workspace.updateImageAlt}
+                  onReorderImage={(id, offset) =>
+                    workspace.edit((recipe) => {
+                      const gallery = recipe.assets.filter(
+                        (asset) => asset.role === 'gallery',
+                      )
+                      const galleryIndex = gallery.findIndex(
+                        (asset) => asset.id === id,
+                      )
+                      const target = galleryIndex + offset
+                      if (
+                        galleryIndex < 0 ||
+                        target < 0 ||
+                        target >= gallery.length
+                      )
+                        return
+                      const from = recipe.assets.findIndex(
+                        (asset) => asset.id === gallery[galleryIndex].id,
+                      )
+                      const to = recipe.assets.findIndex(
+                        (asset) => asset.id === gallery[target].id,
+                      )
+                      const [asset] = recipe.assets.splice(from, 1)
+                      recipe.assets.splice(to, 0, asset)
+                    })
+                  }
+                  onFocusTarget={(id) => setFocusTarget({ id })}
                 />
-              </div>
+              </NumericValidityContext.Provider>
+              {workspace.current && (
+                <>
+                  <PreviewPanel
+                    key={JSON.stringify([
+                      workspace.current?.recipe.id,
+                      presentation.formatId,
+                      presentation.orientation,
+                    ])}
+                    recipe={workspace.current?.recipe ?? null}
+                    imageUrls={workspace.imageUrls}
+                    presentation={presentation}
+                    focusTarget={focusTarget}
+                  />
+                  <PresentationSettings
+                    presentation={presentation}
+                    onChange={setPresentation}
+                  />
+                </>
+              )}
             </div>
-          </>
+          </div>
         ) : (
           <WorkspacePage
             section={section}
@@ -172,6 +149,7 @@ function App() {
             recentIds={workspace.recentIds}
             loading={workspace.loading}
             onCreate={create}
+            onAddDemo={addDemoRecipe}
             onOpen={open}
             onDuplicate={duplicate}
             onDelete={(item) => {

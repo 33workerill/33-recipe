@@ -64,11 +64,12 @@ export function IngredientEditor({
       {recipe.ingredientGroups.map((group, groupIndex) => (
         <section
           key={group.id}
-          className="rounded-xl border border-border bg-background p-4 sm:p-5"
+          data-edit-target={group.id}
+          className="border-t border-border py-3 first:border-0 first:pt-0"
           aria-label={`Группа ингредиентов ${groupIndex + 1}`}
         >
           <div className="flex flex-wrap items-end gap-2">
-            <div className="min-w-[170px] flex-1 space-y-1.5">
+            <div className="min-w-[120px] flex-1 space-y-1.5">
               <Label htmlFor={`group-${group.id}`}>
                 Название группы {groupIndex + 1}
               </Label>
@@ -146,11 +147,12 @@ export function IngredientEditor({
             {group.ingredients.map((ingredient, ingredientIndex) => (
               <div
                 key={ingredient.id}
-                className="rounded-lg border border-border bg-surface p-3 sm:p-4"
+                data-edit-target={ingredient.id}
+                className="rounded-lg bg-background p-2.5"
                 aria-label={`Ингредиент ${ingredientIndex + 1}`}
               >
-                <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_100px_130px]">
-                  <div className="space-y-1.5">
+                <div className="grid grid-cols-2 items-end gap-2 @min-[340px]:grid-cols-[minmax(0,1fr)_94px_96px]">
+                  <div className="col-span-2 min-w-0 space-y-1.5 @min-[340px]:col-span-1">
                     <Label htmlFor={`ingredient-name-${ingredient.id}`}>
                       Продукт {ingredientIndex + 1}
                     </Label>
@@ -240,8 +242,8 @@ export function IngredientEditor({
                     />
                   </div>
                 )}
-                <div className="mt-3 flex flex-wrap items-end gap-2">
-                  <div className="min-w-[160px] flex-1 space-y-1.5">
+                <div className="mt-2 flex flex-wrap items-end gap-2">
+                  <div className="min-w-[108px] flex-1 space-y-1.5">
                     <Label htmlFor={`ingredient-note-${ingredient.id}`}>
                       Заметка
                     </Label>

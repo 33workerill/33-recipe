@@ -123,6 +123,7 @@ function SidebarBody({
             variant="outline"
             onClick={onCreate}
             aria-label={collapsed ? 'Новый рецепт' : undefined}
+            title={collapsed ? 'Новый рецепт' : undefined}
             className={collapsed ? 'size-11 p-0' : 'w-full justify-start'}
           >
             <Plus aria-hidden="true" />
@@ -163,7 +164,7 @@ export function AppSidebar({
   return (
     <aside
       aria-label="Боковая панель"
-      className={`sticky top-0 hidden h-svh shrink-0 flex-col border-r border-border bg-sidebar transition-[width] duration-150 md:flex ${collapsed ? 'w-[76px]' : 'w-[232px]'}`}
+      className={`sticky top-0 hidden h-dvh shrink-0 flex-col overflow-y-auto border-r border-border bg-sidebar transition-[width] duration-150 md:flex ${collapsed ? 'w-[76px]' : 'w-[232px]'}`}
     >
       <div className="absolute top-4 right-3">
         <Button
@@ -199,7 +200,7 @@ export function MobileNavigation({
   const [open, setOpen] = useState(false)
 
   return (
-    <header className="flex h-16 items-center justify-between border-b border-border px-4 md:hidden">
+    <header className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4 md:hidden">
       <div className="flex items-center gap-2">
         <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-sm font-semibold tracking-[-0.06em] text-primary-foreground">
           33.

@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 @import 'shadcn/tailwind.css';
+@import './recipe.css' layer(components);
+@import './studio.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -162,6 +164,44 @@
     background: var(--preview-paper);
     color: var(--preview-paper-foreground);
     border-color: var(--preview-paper-border);
+  }
+  .recipe-preview-frame {
+    position: relative;
+    flex: none;
+  }
+  .recipe-preview-frame > .recipe-paper {
+    position: absolute;
+    inset: 0 auto auto 0;
+    transform: scale(var(--preview-scale, 1));
+    transform-origin: top left;
+  }
+  .recipe-preview-pages {
+    display: flex;
+    width: max-content;
+    align-items: start;
+    gap: 16px;
+    margin-inline: auto;
+  }
+  .recipe-measurement {
+    position: fixed;
+    left: -100000px;
+    top: 0;
+    width: max-content;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .recipe-empty {
+    display: grid;
+    min-height: 40mm;
+    align-content: center;
+    gap: 3mm;
+    text-align: center;
+  }
+  .recipe-empty h2 {
+    font-size: 16pt;
+  }
+  .recipe-empty p {
+    color: var(--muted-ink);
   }
   .type-display {
     font-size: clamp(3rem, 7vw, 6.5rem);

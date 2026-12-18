@@ -1,85 +1,67 @@
-import { render, screen } from '@testing-library/react'
+import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { PreviewPanel } from '@/components/shell/PreviewPanel'
-import { pizzaRecipe } from '@/features/recipes/model/__fixtures__/recipes'
+import { RecipeRenderer } from '@/features/recipes/presentation/RecipeRenderer'
+import { createDemoRecipe } from '@/features/recipes/data/development-recipe'
+import { DEFAULT_PRESENTATION } from '@/features/recipes/presentation'
 
-describe('live recipe preview', () => {
-  it('renders current recipe content and omits optional sections when empty', () => {
-    const live = {
-      ...pizzaRecipe,
-      title: 'Актуальное название',
-      tips: '',
-      notes: '',
-      nutrition: { basis: 'per_serving' as const },
-    }
-    render(<PreviewPanel recipe={live} imageUrls={{}} />)
-    expect(screen.getByText('Актуальное название')).toBeInTheDocument()
-    expect(screen.getByText('Ингредиенты')).toBeInTheDocument()
-    expect(screen.queryByText('Совет')).not.toBeInTheDocument()
-    expect(screen.queryByText('Пищевая ценность')).not.toBeInTheDocument()
-  })
-
-  it('shows the empty state without a selected recipe and has no forced page height', () => {
-    const { container } = render(<PreviewPanel recipe={null} imageUrls={{}} />)
-    expect(screen.getByText('Выберите или создайте рецепт')).toBeInTheDocument()
-    expect(container.querySelector('[class*="aspect-"]')).toBeNull()
-  })
-
-  it('renders an available cover from a local object URL', () => {
-    const cover = pizzaRecipe.assets[0]
+describe('recipe source and presentation settings', () => {
+  it('provides semantic measurable blocks for all content on physical paper without service branding', () => {
     const { container } = render(
-      <PreviewPanel
-        recipe={pizzaRecipe}
-        imageUrls={{ [cover.id]: 'blob:cover' }}
+      <RecipeRenderer
+        recipe={createDemoRecipe()}
+        imageUrls={{}}
+        presentation={{ ...DEFAULT_PRESENTATION, formatId: 'a4' }}
       />,
     )
-    expect(container.querySelector(`img[src="blob:cover"]`)).toBeInTheDocument()
+    const page = container.querySelector('.recipe-paper')!
+    expect(page.getAttribute('style')).toContain('--page-width: 210mm')
+    expect(page.getAttribute('style')).toContain('--page-height: 297mm')
+    expect(page).not.toHaveTextContent('33 RECIPE')
+    expect(
+      page.querySelectorAll('li[data-layout-unit="ingredients"]'),
+    ).toHaveLength(9)
+    expect(page.querySelectorAll('[data-layout-unit="method"]')).toHaveLength(6)
+    expect(page).toHaveTextContent('Пищевая ценность')
+    expect(page).toHaveTextContent('на порцию')
+    expect(page).toHaveTextContent('28 г белков')
+    expect(page).toHaveTextContent('Совет')
+    expect(page).toHaveTextContent('Заметки')
   })
-
-  it('renders gallery images that are present in local storage', () => {
-    const gallery = {
-      ...pizzaRecipe.assets[0],
-      id: '00000000-0000-4000-8000-000000000998',
-      role: 'gallery' as const,
-      filename: 'gallery.jpg',
-    }
+  it('keeps a photo-only step, its number and the selected cover order', () => {
+    const recipe = createDemoRecipe()
+    recipe.steps = [
+      {
+        ...recipe.steps[0],
+        title: '',
+        instruction: '',
+        durationMinutes: undefined,
+        assetIds: ['photo'],
+      },
+    ]
+    recipe.assets = [
+      {
+        id: 'cover',
+        filename: 'cover.png',
+        altText: 'Обложка',
+        width: 100,
+        height: 100,
+        mimeType: 'image/png',
+        role: 'cover',
+      },
+    ]
     const { container } = render(
-      <PreviewPanel
-        recipe={{ ...pizzaRecipe, assets: [...pizzaRecipe.assets, gallery] }}
-        imageUrls={{ [gallery.id]: 'blob:gallery' }}
+      <RecipeRenderer
+        recipe={recipe}
+        imageUrls={{ cover: 'blob:cover', photo: 'blob:step' }}
+        presentation={{ ...DEFAULT_PRESENTATION, imageFirst: false }}
       />,
     )
     expect(
-      container.querySelector('img[src="blob:gallery"]'),
+      container.querySelector('.recipe-facts + .recipe-cover'),
     ).toBeInTheDocument()
-  })
-
-  it('renders changed ingredient and step order from the latest recipe', () => {
-    const { container, rerender } = render(
-      <PreviewPanel recipe={pizzaRecipe} imageUrls={{}} />,
+    expect(container.querySelector('.recipe-step-image')).toBeInTheDocument()
+    expect(container.querySelector('.recipe-step-number')).toHaveTextContent(
+      '01',
     )
-    const updated = {
-      ...pizzaRecipe,
-      ingredientGroups: pizzaRecipe.ingredientGroups.map((group, index) =>
-        index === 0
-          ? {
-              ...group,
-              ingredients: [
-                ...group.ingredients,
-                {
-                  ...group.ingredients[0],
-                  id: '00000000-0000-4000-8000-000000000999',
-                  name: 'Новый ингредиент',
-                },
-              ],
-            }
-          : group,
-      ),
-      steps: [...pizzaRecipe.steps].reverse(),
-    }
-    rerender(<PreviewPanel recipe={updated} imageUrls={{}} />)
-    expect(screen.getByText('Новый ингредиент')).toBeInTheDocument()
-    const steps = container.querySelectorAll('ol > li')
-    expect(steps[0]).toHaveTextContent(pizzaRecipe.steps.at(-1)!.instruction)
   })
 })

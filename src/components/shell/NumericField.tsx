@@ -31,10 +31,10 @@ export function NumericField({
       onChange()
       return
     }
-    const normalized = raw.trim().replace(',', '.')
+    const normalized = raw.trim().replace(',', '.').replace('−', '-')
     const parsed = Number(normalized)
     if (
-      !/^\d+(?:\.\d+)?$/.test(normalized) ||
+      !/^-?\d+(?:\.\d+)?$/.test(normalized) ||
       !Number.isFinite(parsed) ||
       parsed < min ||
       (step === '1' && !Number.isInteger(parsed))
@@ -53,7 +53,7 @@ export function NumericField({
       <Label htmlFor={id}>{label}</Label>
       <Input
         id={id}
-        inputMode="decimal"
+        inputMode={min < 0 ? 'text' : 'decimal'}
         autoComplete="off"
         value={text}
         onChange={(event) => update(event.target.value)}
@@ -63,7 +63,7 @@ export function NumericField({
       />
       {invalid && (
         <p id={`${id}-error`} role="alert" className="text-xs text-destructive">
-          Введите число не меньше {min}; можно использовать запятую.
+          Введите число не меньше {min}. Для дробной части подходит запятая.
         </p>
       )}
     </div>
