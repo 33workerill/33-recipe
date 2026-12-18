@@ -41,7 +41,7 @@ export function ExportDialog(props: Props) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button type="button" disabled={!props.pages.length}>
+        <Button type="button" size="sm" disabled={!props.pages.length}>
           <FileDown />
           Экспорт
         </Button>

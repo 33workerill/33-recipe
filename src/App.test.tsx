@@ -120,6 +120,35 @@ describe('Recipe workspace', () => {
     expect(demoRecords).toHaveLength(1)
   })
 
+  it('keeps editing, live preview and presentation mounted together', async () => {
+    renderShell()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Добавить тестовый рецепт' }),
+    )
+    const title = await screen.findByLabelText('Название')
+    const panel = screen.getByRole('complementary', { name: 'Оформление' })
+    expect(
+      screen.queryByRole('button', { name: 'Предпросмотр' }),
+    ).not.toBeInTheDocument()
+    fireEvent.change(title, { target: { value: 'Новая пицца' } })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Vintage' }))
+    fireEvent.change(within(panel).getByLabelText('Формат'), {
+      target: { value: 'a5-duplex' },
+    })
+    expect(screen.getByLabelText('Название')).toBe(title)
+    expect(title).toHaveValue('Новая пицца')
+    expect(
+      screen.getByRole('complementary', { name: 'Предпросмотр рецепта' }),
+    ).toHaveTextContent('A5 Duplex')
+    expect(within(panel).getByLabelText('Стиль')).toHaveValue('vintage')
+    fireEvent.change(screen.getByLabelText('Перейти к разделу'), {
+      target: { value: 'steps' },
+    })
+    expect(screen.getAllByLabelText('Инструкция')).toHaveLength(6)
+    expect(screen.getByLabelText('Название')).toBe(title)
+    expect(screen.getByLabelText('Формат')).toHaveValue('a5-duplex')
+  })
+
   it('edits groups, fractional amounts, steps and draft status', async () => {
     renderShell()
     fireEvent.click(

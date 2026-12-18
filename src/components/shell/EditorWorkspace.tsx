@@ -1,11 +1,12 @@
-import { useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
+import { useRef, useState, type ReactNode } from 'react'
 import {
   Camera,
   FileText,
   FlaskConical,
   ListOrdered,
   NotebookPen,
-  Palette,
+  Save,
   Plus,
   Scale,
   X,
@@ -25,8 +26,6 @@ import { NumericField } from '@/components/shell/NumericField'
 import { StepEditor } from '@/components/shell/StepEditor'
 import { ImageManager } from '@/components/shell/ImageManager'
 import type { SaveStatus } from '@/features/recipes/data/use-recipe-workspace'
-import { PresentationSettings } from '@/components/shell/PresentationSettings'
-import type { RecipePresentation } from '@/features/recipes/presentation'
 import {
   validateCompleteRecipe,
   validateDraftRecipe,
@@ -52,49 +51,39 @@ type Props = {
   onRemoveStep: (id: string) => Promise<void>
   onAltChange: (id: string, value: string) => void
   onReorderImage: (id: string, offset: -1 | 1) => void
-  presentation: RecipePresentation
-  onPresentationChange: (next: RecipePresentation) => void
+  onFocusTarget: (id: string) => void
 }
 
+const sections = [
+  ['basics', 'Основная информация', FileText],
+  ['ingredients', 'Ингредиенты', Scale],
+  ['steps', 'Приготовление', ListOrdered],
+  ['photos', 'Фотографии', Camera],
+  ['extra', 'Дополнительно', NotebookPen],
+] as const
+
 function EditorSection({
-  value,
-  number,
-  title,
-  description,
-  icon,
+  index,
+  summary,
   children,
 }: {
-  value: string
-  number: string
-  title: string
-  description: string
-  icon: ReactNode
+  index: number
+  summary?: string
   children: ReactNode
 }) {
+  const [value, title, Icon] = sections[index]
   return (
-    <AccordionItem
-      value={value}
-      className="border-b border-border last:border-b-0"
-    >
-      <AccordionTrigger className="gap-4 py-5 hover:no-underline">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-muted-foreground">
-          {icon}
-        </span>
-        <span className="min-w-0 flex-1 text-left">
-          <span className="type-caption block text-muted-foreground">
-            {number}
+    <AccordionItem value={value} data-section={value} className="border-border">
+      <AccordionTrigger className="items-center gap-2.5 py-3.5 hover:no-underline hover:text-muted-foreground">
+        <Icon aria-hidden="true" className="size-4 text-muted-foreground" />
+        <span className="flex-1 text-left font-semibold">{title}</span>
+        {summary && (
+          <span className="text-xs font-normal text-muted-foreground">
+            {summary}
           </span>
-          <span className="mt-0.5 block text-base font-semibold text-foreground">
-            {title}
-          </span>
-          <span className="mt-1 block text-xs font-normal leading-5 text-muted-foreground">
-            {description}
-          </span>
-        </span>
+        )}
       </AccordionTrigger>
-      <AccordionContent className="pl-0 pb-6 sm:pl-14">
-        {children}
-      </AccordionContent>
+      <AccordionContent className="px-1 pb-5">{children}</AccordionContent>
     </AccordionItem>
   )
 }
@@ -128,7 +117,7 @@ function TagEditor({
       <div className="flex flex-wrap gap-2">
         <Input
           id="recipe-new-tag"
-          className="min-w-[160px] flex-1"
+          className="min-w-[110px] flex-1"
           value={tag}
           placeholder="Например, семейный"
           onChange={(event) => setTag(event.target.value)}
@@ -198,7 +187,7 @@ function ExtraFields({
     })
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 @min-[310px]:grid-cols-2">
         <NumericField
           id="recipe-servings"
           label="Порции"
@@ -305,7 +294,7 @@ function ExtraFields({
                 <option value="per_recipe">На весь рецепт</option>
               </select>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 @min-[310px]:grid-cols-2">
               <NumericField
                 id="nutrition-calories"
                 label="Калории"
@@ -355,9 +344,26 @@ export function EditorWorkspace({
   onRemoveStep,
   onAltChange,
   onReorderImage,
-  presentation,
-  onPresentationChange,
+  onFocusTarget,
 }: Props) {
+  const editor = useRef<HTMLDivElement>(null)
+  const [expanded, setExpanded] = useState(['basics'])
+  const revealSection = (name: string) => {
+    const section = editor.current?.querySelector<HTMLElement>(
+      '[data-section="' + name + '"]',
+    )
+    if (section && editor.current) {
+      section.querySelector('button')?.focus({ preventScroll: true })
+      editor.current.scrollTop = section.offsetTop
+    }
+  }
+  const jumpTo = (name: string) => {
+    if (!name) return
+    flushSync(() =>
+      setExpanded((prev) => (prev.includes(name) ? prev : [...prev, name])),
+    )
+    revealSection(name)
+  }
   const complete = recipe ? validateCompleteRecipe(recipe) : null
   const draft = recipe ? validateDraftRecipe(recipe) : null
   const statusText = {
@@ -366,49 +372,20 @@ export function EditorWorkspace({
     saved: 'Сохранено',
     error: 'Ошибка сохранения',
   }[status]
-  return (
-    <main
-      aria-label="Редактор рецепта"
-      className="mx-auto w-full max-w-[860px] px-5 py-7 sm:px-8 sm:py-9 lg:px-10"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-5 border-b border-border pb-7">
-        <div className="min-w-0 max-w-xl wrap-anywhere">
-          <p className="type-caption uppercase tracking-[0.16em] text-muted-foreground">
-            Ваша рабочая область
+  if (!recipe)
+    return (
+      <main
+        aria-label="Редактор рецепта"
+        className="mx-auto w-full max-w-2xl px-5 py-10"
+      >
+        <h1 className="text-2xl font-semibold tracking-tight">
+          Редактор рецепта
+        </h1>
+        {error && (
+          <p role="alert" className="mt-4 text-sm text-destructive">
+            {error}
           </p>
-          <h1 className="mt-3 wrap-anywhere text-[clamp(1.75rem,3vw,2.35rem)] font-semibold tracking-[-0.055em]">
-            {recipe?.title || 'Редактор рецепта'}
-          </h1>
-          <p className="mt-3 max-w-lg text-sm leading-6 text-muted-foreground">
-            {recipe
-              ? 'Заполняйте разделы в удобном порядке. Незавершённый рецепт сохраняется как черновик.'
-              : 'Создайте первый рецепт или откройте сохранённый из библиотеки.'}
-          </p>
-        </div>
-        {recipe && (
-          <div className="flex flex-col items-start gap-2">
-            <Button
-              type="button"
-              variant="primary"
-              onClick={onSave}
-              disabled={status === 'saving'}
-            >
-              Сохранить рецепт
-            </Button>
-            <span
-              role="status"
-              aria-live="polite"
-              className={`text-xs ${status === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}
-            >
-              {statusText}
-            </span>
-            <span className="text-xs text-muted-foreground">
-              {complete?.success ? 'Готов к оформлению' : 'Черновик'}
-            </span>
-          </div>
         )}
-      </div>
-      {!recipe ? (
         <div className="mt-9 rounded-2xl border border-dashed border-border bg-surface px-6 py-14 text-center">
           <h2 className="text-lg font-semibold">Здесь начнётся ваш рецепт</h2>
           <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
@@ -426,176 +403,198 @@ export function EditorWorkspace({
             )}
           </div>
         </div>
-      ) : (
-        <>
-          {error && (
-            <div
-              role="alert"
-              className="mt-5 rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive"
+      </main>
+    )
+  return (
+    <main aria-label="Редактор рецепта" className="studio-editor">
+      <header className="studio-heading">
+        <div className="min-w-0 flex-1">
+          <h1
+            className="truncate text-base font-semibold tracking-tight"
+            title={recipe.title}
+          >
+            {recipe.title || 'Новый рецепт'}
+          </h1>
+          <div className="studio-state mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+            <span>{complete?.success ? 'Рецепт' : 'Черновик'}</span>·
+            <span
+              role="status"
+              className={status === 'error' ? 'text-destructive' : ''}
             >
-              <p>{error}</p>
-              <Button
-                type="button"
-                variant="outline"
-                className="mt-3"
-                onClick={onSave}
-              >
-                Повторить сохранение
-              </Button>
-            </div>
-          )}
-          {draft && !draft.success && (
-            <div
-              role="alert"
-              className="mt-5 rounded-lg border border-destructive/40 p-4 text-sm text-destructive"
-            >
-              <p className="font-medium">Проверьте данные черновика:</p>
-              <ul className="mt-2 list-disc pl-5">
-                {draft.issues.slice(0, 5).map((issue, index) => (
-                  <li key={index}>
-                    {issue.path.join(' → ') || 'Рецепт'}: {issue.message}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <div className="mt-7 rounded-2xl wrap-anywhere border border-border bg-surface px-5 py-5 sm:px-6">
-            <p className="type-caption uppercase tracking-[0.14em] text-muted-foreground">
-              Текущий рецепт
-            </p>
-            <p className="mt-3 break-words text-xl font-semibold tracking-[-0.04em]">
-              {recipe.title || 'Без названия'}
-            </p>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {recipe.description ||
-                'Добавьте описание, ингредиенты и шаги приготовления.'}
-            </p>
-          </div>
-          <div className="mt-9 flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold">Содержание рецепта</h2>
-            <span className="type-caption text-muted-foreground">
-              6 разделов
+              {statusText}
             </span>
           </div>
-          <Accordion type="multiple" defaultValue={['basics']} className="mt-3">
-            <EditorSection
-              value="basics"
-              number="01 / ОСНОВА"
-              title="Основная информация"
-              description="Название, описание, категория и теги"
-              icon={<FileText aria-hidden="true" className="size-5" />}
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label="Сохранить рецепт"
+          title="Сохранить рецепт"
+          onClick={onSave}
+          disabled={status === 'saving'}
+        >
+          <Save />
+          <span>Сохранить</span>
+        </Button>
+      </header>
+      <div className="studio-editor-tools">
+        <span className="text-xs font-semibold text-muted-foreground">
+          Содержание
+        </span>
+        <select
+          aria-label="Перейти к разделу"
+          value=""
+          onChange={(e) => jumpTo(e.target.value)}
+          className="max-w-[65%] truncate rounded-md bg-background px-2 py-1.5 text-xs"
+        >
+          <option value="" disabled>
+            К разделу…
+          </option>
+          {sections.map(([id, title]) => (
+            <option key={id} value={id}>
+              {title}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div
+        ref={editor}
+        className="studio-fields"
+        onFocus={(event) => {
+          const field = event.target
+          if (!field.matches('input,textarea,select')) return
+          const anchor =
+            field.closest<HTMLElement>('[data-edit-target]')?.dataset.editTarget
+          if (anchor) onFocusTarget(anchor)
+          else if (field.id.startsWith('nutrition-')) onFocusTarget('nutrition')
+          else if (['recipe-tips', 'recipe-notes'].includes(field.id))
+            onFocusTarget(field.id)
+          else if (field.id !== 'recipe-new-tag') onFocusTarget('intro')
+        }}
+      >
+        {error && (
+          <div
+            role="alert"
+            className="my-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive"
+          >
+            <p>{error}</p>
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-3"
+              onClick={onSave}
             >
-              <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="recipe-title">Название</Label>
-                  <Input
-                    id="recipe-title"
-                    value={recipe.title}
-                    placeholder="Например, семейный пирог"
-                    onChange={(event) =>
-                      onChange((draft) => {
-                        draft.title = event.target.value
-                      })
-                    }
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="recipe-description">Описание</Label>
-                  <Textarea
-                    id="recipe-description"
-                    value={recipe.description}
-                    rows={3}
-                    placeholder="Короткая история или описание блюда"
-                    onChange={(event) =>
-                      onChange((draft) => {
-                        draft.description = event.target.value
-                      })
-                    }
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="recipe-category">Категория</Label>
-                  <Input
-                    id="recipe-category"
-                    value={recipe.category}
-                    placeholder="Например, выпечка"
-                    onChange={(event) =>
-                      onChange((draft) => {
-                        draft.category = event.target.value
-                      })
-                    }
-                  />
-                </div>
-                <TagEditor recipe={recipe} onChange={onChange} />
+              Повторить сохранение
+            </Button>
+          </div>
+        )}
+        {draft && !draft.success && (
+          <div
+            role="alert"
+            className="mt-5 rounded-lg border border-destructive/40 p-4 text-sm text-destructive"
+          >
+            <p className="font-medium">Проверьте данные черновика:</p>
+            <ul className="mt-2 list-disc pl-5">
+              {draft.issues.slice(0, 5).map((issue, index) => (
+                <li key={index}>
+                  {issue.path.join(' → ') || 'Рецепт'}: {issue.message}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <Accordion
+          type="multiple"
+          value={expanded}
+          onValueChange={(next) => {
+            const added = next.find((id) => !expanded.includes(id))
+            if (added) jumpTo(added)
+            else setExpanded(next)
+          }}
+        >
+          <EditorSection index={0}>
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="recipe-title">Название</Label>
+                <Input
+                  id="recipe-title"
+                  value={recipe.title}
+                  placeholder="Например, семейный пирог"
+                  onChange={(event) =>
+                    onChange((draft) => {
+                      draft.title = event.target.value
+                    })
+                  }
+                />
               </div>
-            </EditorSection>
-            <EditorSection
-              value="ingredients"
-              number="02 / СОСТАВ"
-              title="Ингредиенты"
-              description="Продукты, количества и группы"
-              icon={<Scale aria-hidden="true" className="size-5" />}
-            >
-              <IngredientEditor recipe={recipe} change={onChange} />
-            </EditorSection>
-            <EditorSection
-              value="steps"
-              number="03 / ПРОЦЕСС"
-              title="Приготовление"
-              description="Нумерованные шаги в нужном порядке"
-              icon={<ListOrdered aria-hidden="true" className="size-5" />}
-            >
-              <StepEditor
-                recipe={recipe}
-                change={onChange}
-                imageUrls={imageUrls}
-                onAddPhoto={(file, stepId) => onAddImage(file, 'step', stepId)}
-                onRemovePhoto={onRemoveImage}
-                onRemoveStep={onRemoveStep}
-              />
-            </EditorSection>
-            <EditorSection
-              value="photos"
-              number="04 / ВИЗУАЛ"
-              title="Фотографии"
-              description="Изображения блюда и этапов"
-              icon={<Camera aria-hidden="true" className="size-5" />}
-            >
-              <ImageManager
-                recipe={recipe}
-                urls={imageUrls}
-                onAdd={(file, role, replaceId) =>
-                  onAddImage(file, role, undefined, replaceId)
-                }
-                onRemove={onRemoveImage}
-                onAltChange={onAltChange}
-                onReorder={(id, offset) => onReorderImage(id, offset)}
-              />
-            </EditorSection>
-            <EditorSection
-              value="extra"
-              number="05 / ДЕТАЛИ"
-              title="Дополнительно"
-              description="Порции, время, сложность, КБЖУ и заметки"
-              icon={<NotebookPen aria-hidden="true" className="size-5" />}
-            >
-              <ExtraFields recipe={recipe} onChange={onChange} />
-            </EditorSection>
-            <EditorSection
-              value="presentation"
-              number="06 / ОФОРМЛЕНИЕ"
-              title="Оформление"
-              description="Стиль, формат страницы, пресеты и видимость разделов"
-              icon={<Palette aria-hidden="true" className="size-5" />}
-            >
-              <PresentationSettings
-                presentation={presentation}
-                onChange={onPresentationChange}
-              />
-            </EditorSection>
-          </Accordion>
-        </>
-      )}
+              <div className="space-y-1.5">
+                <Label htmlFor="recipe-description">Описание</Label>
+                <Textarea
+                  id="recipe-description"
+                  value={recipe.description}
+                  rows={3}
+                  placeholder="Короткая история или описание блюда"
+                  onChange={(event) =>
+                    onChange((draft) => {
+                      draft.description = event.target.value
+                    })
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="recipe-category">Категория</Label>
+                <Input
+                  id="recipe-category"
+                  value={recipe.category}
+                  placeholder="Например, выпечка"
+                  onChange={(event) =>
+                    onChange((draft) => {
+                      draft.category = event.target.value
+                    })
+                  }
+                />
+              </div>
+              <TagEditor recipe={recipe} onChange={onChange} />
+            </div>
+          </EditorSection>
+          <EditorSection
+            index={1}
+            summary={String(
+              recipe.ingredientGroups.reduce(
+                (n, g) => n + g.ingredients.length,
+                0,
+              ),
+            )}
+          >
+            <IngredientEditor recipe={recipe} change={onChange} />
+          </EditorSection>
+          <EditorSection index={2} summary={String(recipe.steps.length)}>
+            <StepEditor
+              recipe={recipe}
+              change={onChange}
+              imageUrls={imageUrls}
+              onAddPhoto={(file, stepId) => onAddImage(file, 'step', stepId)}
+              onRemovePhoto={onRemoveImage}
+              onRemoveStep={onRemoveStep}
+            />
+          </EditorSection>
+          <EditorSection index={3} summary={String(recipe.assets.length)}>
+            <ImageManager
+              recipe={recipe}
+              urls={imageUrls}
+              onAdd={(file, role, replaceId) =>
+                onAddImage(file, role, undefined, replaceId)
+              }
+              onRemove={onRemoveImage}
+              onAltChange={onAltChange}
+              onReorder={(id, offset) => onReorderImage(id, offset)}
+            />
+          </EditorSection>
+          <EditorSection index={4} summary="Время, КБЖУ, заметки">
+            <ExtraFields recipe={recipe} onChange={onChange} />
+          </EditorSection>
+        </Accordion>
+      </div>
     </main>
   )
 }

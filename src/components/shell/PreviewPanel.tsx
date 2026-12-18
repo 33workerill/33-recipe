@@ -1,11 +1,12 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
 } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Expand, Shrink } from 'lucide-react'
 import { ExportDialog } from '@/components/shell/ExportDialog'
 import { createPortal } from 'react-dom'
 import { Button } from '@/components/ui/button'
@@ -21,6 +22,7 @@ import { usePagination } from '@/features/recipes/presentation/use-pagination'
 
 type ZoomMode = 'fit' | 'width' | 'manual' | '100'
 type DuplexView = 'front' | 'back' | 'both'
+const zoomStops = [25, 50, 75, 100, 125, 140]
 const pxPerMm = 96 / 25.4
 
 const wideQuery = '(min-width: 640px)'
@@ -35,9 +37,11 @@ export function PreviewPanel({
   recipe,
   imageUrls,
   presentation,
+  focusTarget,
 }: {
   recipe: Recipe | null
   imageUrls: Record<string, string>
+  focusTarget?: { id: string } | null
   presentation: RecipePresentation
 }) {
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -45,22 +49,45 @@ export function PreviewPanel({
   const [zoomMode, setZoomMode] = useState<ZoomMode>('fit')
   const [manualZoom, setManualZoom] = useState(100)
   const [duplexView, setDuplexView] = useState<DuplexView>('front')
-  const [pageIndex, setPageIndex] = useState(0)
+  const [large, setLarge] = useState(false)
+  const [manual, setManual] = useState<{
+    target: typeof focusTarget
+    page: number
+  } | null>(null)
   const {
     sourceRef,
     measurementRef,
     pages: measuredPages,
     ready,
     error,
+    displayedStyle,
   } = usePagination(recipe, presentation, imageUrls)
   const duplex = isDuplexFormat(presentation.formatId)
   const wide = useSyncExternalStore(subscribeWidth, isWide)
   const spread = presentation.formatId === 'book-spread' && wide
   const stride = duplex || spread ? 2 : 1
   const pages = Math.max(1, Math.ceil(measuredPages.length / stride))
+  // Manual page/side stays selected until the user focuses another recipe field.
+  const follow =
+    focusTarget && manual?.target !== focusTarget ? focusTarget.id : null
+  const index = follow
+    ? measuredPages.findIndex((page) => page.anchors?.includes(follow))
+    : -1
+  const pageIndex = index >= 0 ? index : (manual?.page ?? 0)
   const activePageIndex = Math.min(Math.floor(pageIndex / stride), pages - 1)
   const start = activePageIndex * stride
-  const view = !wide && duplexView === 'both' ? 'front' : duplexView
+  const setPageIndex = (page: number) =>
+    setManual({ target: focusTarget, page })
+  const view =
+    wide && duplexView === 'both'
+      ? 'both'
+      : index >= 0
+        ? index % 2 === 0
+          ? 'front'
+          : 'back'
+        : duplexView === 'both'
+          ? 'front'
+          : duplexView
   const visiblePages =
     spread || (duplex && view === 'both')
       ? [start, start + 1]
@@ -107,41 +134,64 @@ export function PreviewPanel({
           ? Math.min(1.4, widthScale)
           : fitScale
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = viewportRef.current
     if (!node) return
     node.scrollTop = 0
     node.scrollLeft = 0
   }, [start, view, zoomMode])
 
+  useLayoutEffect(() => {
+    const node = viewportRef.current
+    if (!node || !follow || index < 0) return
+    const element = Array.from(
+      node.querySelectorAll<HTMLElement>('[data-anchor]'),
+    ).find((el) => el.dataset.anchor === follow)
+    if (!element) return
+    const box = element.getBoundingClientRect(),
+      viewport = node.getBoundingClientRect()
+    if (
+      box.top < viewport.top ||
+      box.top > viewport.bottom - 32 ||
+      (box.height < node.clientHeight && box.bottom > viewport.bottom)
+    )
+      node.scrollTop += box.top - viewport.top - 16
+    if (box.left < viewport.left || box.left > viewport.right - 32)
+      node.scrollLeft += box.left - viewport.left - 16
+  }, [follow, focusTarget, index, scale, measuredPages])
+
   return (
     <aside
       aria-label="Предпросмотр рецепта"
       aria-busy={Boolean(recipe && !ready)}
-      className="flex h-[calc(100svh-8rem)] min-h-[520px] md:h-[calc(100svh-4rem)] min-w-0 flex-col bg-muted/40 xl:sticky xl:top-0 xl:h-svh"
+      className="studio-preview h-full"
+      data-large={large}
     >
-      <header className="border-b border-border px-4 py-3 sm:px-6">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <p className="type-caption text-muted-foreground">
+      <header>
+        <div className="studio-heading">
+          <div className="flex min-w-0 items-center gap-2">
+            <h2 className="text-base font-semibold">Предпросмотр</h2>
+            <span className="truncate text-xs text-muted-foreground">
               {FORMAT_LABELS[presentation.formatId].split(' · ')[0]}
-              {['a4', 'a5', 'a4-duplex', 'a5-duplex'].includes(
-                presentation.formatId,
-              ) &&
-                (presentation.orientation === 'portrait'
-                  ? ' · Книжная'
-                  : ' · Альбомная')}
-            </p>
-            <h2 className="mt-1 text-base font-semibold wrap-anywhere">
-              {recipe?.title && recipe.title.length <= 45
-                ? recipe.title
-                : 'Предпросмотр рецепта'}
-            </h2>
+            </span>
           </div>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            className="studio-enlarge ml-auto"
+            aria-pressed={large}
+            aria-label={
+              large ? 'Уменьшить область листа' : 'Увеличить область листа'
+            }
+            onClick={() => setLarge((v) => !v)}
+          >
+            {large ? <Shrink /> : <Expand />}
+          </Button>
           <ExportDialog
             title={recipe?.title || 'Рецепт'}
             style={presentation}
-            pages={measuredPages}
+            pages={ready ? measuredPages : []}
             source={sourceRef}
             current={visiblePages[0]}
             missingPhotos={
@@ -153,33 +203,38 @@ export function PreviewPanel({
             }
           />
         </div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="studio-toolbar">
           <div
-            className="flex min-w-0 max-w-full flex-wrap items-center gap-1"
+            className="flex min-w-0 items-center gap-1.5"
             role="group"
             aria-label="Масштаб страницы"
           >
-            <Button
-              size="sm"
-              variant={zoomMode === 'fit' ? 'secondary' : 'ghost'}
-              onClick={() => setZoomMode('fit')}
+            <select
+              aria-label="Масштаб страницы"
+              className="rounded-md bg-muted px-1.5 py-1.5 text-xs"
+              value={zoomMode === 'manual' ? String(manualZoom) : zoomMode}
+              onChange={(e) => {
+                const value = e.target.value
+                if (value === 'fit' || value === 'width' || value === '100') {
+                  setZoomMode(value)
+                } else {
+                  setManualZoom(Number(value))
+                  setZoomMode('manual')
+                }
+              }}
             >
-              Вместить
-            </Button>
-            <Button
-              size="sm"
-              variant={zoomMode === 'width' ? 'secondary' : 'ghost'}
-              onClick={() => setZoomMode('width')}
-            >
-              По ширине
-            </Button>
-            <Button
-              size="sm"
-              variant={zoomMode === '100' ? 'secondary' : 'ghost'}
-              onClick={() => setZoomMode('100')}
-            >
-              100%
-            </Button>
+              <option value="fit">Вместить</option>
+              <option value="width">По ширине</option>
+              {zoomStops.map((n) => (
+                <option key={n} value={String(n)}>
+                  {n}%
+                </option>
+              ))}
+
+              {zoomMode === 'manual' && !zoomStops.includes(manualZoom) && (
+                <option value={String(manualZoom)}>{manualZoom}%</option>
+              )}
+            </select>
             <label className="sr-only" htmlFor="preview-manual-zoom">
               Ручной масштаб
             </label>
@@ -197,9 +252,9 @@ export function PreviewPanel({
                 setManualZoom(Number(event.target.value))
                 setZoomMode('manual')
               }}
-              className="ml-1 w-14 sm:w-20 accent-primary"
+              className="studio-zoom w-16 accent-primary"
             />
-            <span className="min-w-10 text-xs tabular-nums text-muted-foreground">
+            <span className="studio-zoom min-w-9 text-xs tabular-nums text-muted-foreground">
               {Math.round(scale * 100)}%
             </span>
           </div>
@@ -207,7 +262,7 @@ export function PreviewPanel({
             <div
               role="group"
               aria-label="Сторона двустороннего листа"
-              className="flex rounded-lg border border-border bg-background p-1"
+              className="studio-sides flex gap-1"
             >
               {(
                 [
@@ -223,43 +278,66 @@ export function PreviewPanel({
                     type="button"
                     size="sm"
                     variant={view === value ? 'secondary' : 'ghost'}
+                    aria-label={label}
                     aria-pressed={view === value}
-                    onClick={() => setDuplexView(value)}
+                    onClick={() => {
+                      setPageIndex(start)
+                      setDuplexView(value)
+                    }}
                   >
-                    {label}
+                    <span className="studio-full">{label}</span>
+                    <span className="studio-short" aria-hidden="true">
+                      {value === 'front'
+                        ? 'Лицо'
+                        : value === 'back'
+                          ? 'Оборот'
+                          : 'Обе'}
+                    </span>
                   </Button>
                 ))}
             </div>
           )}
+          {pages > 1 && (
+            <nav
+              aria-label="Страницы рецепта"
+              className="studio-pages flex items-center justify-center gap-1"
+            >
+              <Button
+                size="icon-sm"
+                variant="outline"
+                aria-label="Предыдущий лист"
+                disabled={activePageIndex === 0}
+                onClick={() => {
+                  setDuplexView(view)
+                  setPageIndex(start - stride)
+                }}
+              >
+                <ChevronLeft aria-hidden="true" />
+              </Button>
+              <span
+                aria-live="polite"
+                className="whitespace-nowrap text-xs tabular-nums"
+              >
+                <span className="studio-full">
+                  {spread ? 'Разворот' : 'Лист'}{' '}
+                </span>
+                {activePageIndex + 1} / {pages}
+              </span>
+              <Button
+                size="icon-sm"
+                variant="outline"
+                aria-label="Следующий лист"
+                disabled={activePageIndex >= pages - 1}
+                onClick={() => {
+                  setDuplexView(view)
+                  setPageIndex(start + stride)
+                }}
+              >
+                <ChevronRight aria-hidden="true" />
+              </Button>
+            </nav>
+          )}
         </div>
-        {pages > 1 && (
-          <nav
-            aria-label="Страницы рецепта"
-            className="mt-3 flex items-center justify-center gap-3"
-          >
-            <Button
-              size="icon-sm"
-              variant="outline"
-              aria-label="Предыдущий лист"
-              disabled={activePageIndex === 0}
-              onClick={() => setPageIndex(start - stride)}
-            >
-              <ChevronLeft aria-hidden="true" />
-            </Button>
-            <span aria-live="polite" className="text-sm tabular-nums">
-              {spread ? 'Разворот' : 'Лист'} {activePageIndex + 1} из {pages}
-            </span>
-            <Button
-              size="icon-sm"
-              variant="outline"
-              aria-label="Следующий лист"
-              disabled={activePageIndex >= pages - 1}
-              onClick={() => setPageIndex(start + stride)}
-            >
-              <ChevronRight aria-hidden="true" />
-            </Button>
-          </nav>
-        )}
         {error && (
           <p role="alert" className="mt-2 text-xs text-destructive">
             {error}
@@ -268,7 +346,7 @@ export function PreviewPanel({
         {duplex && pages > 1 && (
           <p
             role="status"
-            className="mt-1 text-center text-xs text-muted-foreground"
+            className="studio-warning text-center text-xs text-muted-foreground"
           >
             Рецепт занимает несколько двусторонних листов.
           </p>
@@ -279,10 +357,10 @@ export function PreviewPanel({
         tabIndex={0}
         aria-label="Область просмотра листа"
         role="region"
-        className="recipe-preview-viewport min-h-0 flex-1 overflow-auto p-4 sm:p-6"
+        className="recipe-preview-viewport min-h-0 flex-1 overflow-auto p-3"
       >
         <div className="recipe-preview-pages">
-          {(!recipe || ready) &&
+          {(!recipe || measuredPages.length > 0) &&
             !error &&
             visiblePages.map((index) => (
               <div
@@ -299,7 +377,7 @@ export function PreviewPanel({
                 <RecipeRenderer
                   recipe={recipe}
                   imageUrls={imageUrls}
-                  presentation={presentation}
+                  presentation={displayedStyle}
                   pageIndex={duplex ? activePageIndex : index}
                   side={measuredPages[index]?.side ?? 'single'}
                   pageHtml={
@@ -310,7 +388,7 @@ export function PreviewPanel({
             ))}
         </div>
       </div>
-      {recipe && !ready && !error && (
+      {recipe && !ready && !measuredPages.length && !error && (
         <p className="p-4 text-sm">Компоновка страниц…</p>
       )}
       {createPortal(

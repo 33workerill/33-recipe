@@ -1,4 +1,5 @@
 export type MeasuredPage = {
+  anchors?: string[]
   html: string
   side: 'single' | 'front' | 'back'
   sheet: number
@@ -186,6 +187,10 @@ export function paginateRecipeElement(
     if (!fits(page))
       throw new Error('Не удалось разместить содержимое в печатной области')
     pages.push({
+      anchors: Array.from(
+        page.querySelectorAll<HTMLElement>('[data-anchor]'),
+        (node) => node.dataset.anchor!,
+      ),
       heightPx: page.getBoundingClientRect().height,
       html: page.querySelector('[data-recipe-page-content]')!.innerHTML,
       side: options.duplex ? (face % 2 === 0 ? 'front' : 'back') : 'single',

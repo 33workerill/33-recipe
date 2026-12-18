@@ -4,17 +4,15 @@ import { EditorWorkspace } from '@/components/shell/EditorWorkspace'
 import { PreviewPanel } from '@/components/shell/PreviewPanel'
 import { WorkspacePage } from '@/components/shell/WorkspacePage'
 import type { WorkspaceSection } from '@/components/shell/navigation'
-import { Button } from '@/components/ui/button'
+import { PresentationSettings } from '@/components/shell/PresentationSettings'
 import { NumericValidityContext } from '@/components/shell/numeric-validity-context'
 import { useRecipeWorkspace } from '@/features/recipes/data/use-recipe-workspace'
 import { useRecipePresentation } from '@/features/recipes/presentation'
 
-type WorkspacePanel = 'editor' | 'preview'
-
 function App() {
   const [section, setSection] = useState<WorkspaceSection>('editor')
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-  const [panel, setPanel] = useState<WorkspacePanel>('editor')
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true)
+  const [focusTarget, setFocusTarget] = useState<{ id: string } | null>(null)
   const workspace = useRecipeWorkspace()
   const [presentation, setPresentation] = useRecipePresentation(
     workspace.current?.recipe.id,
@@ -32,7 +30,7 @@ function App() {
       .then(() => {
         if (request !== navigation.current) return
         setSection(next)
-        if (next === 'editor') setPanel('editor')
+        setFocusTarget(null)
       })
       .catch(workspace.reportError)
   }
@@ -71,97 +69,79 @@ function App() {
         )}
 
         {section === 'editor' ? (
-          <>
+          <div className={workspace.current ? 'studio-shell' : ''}>
             <div
-              role="group"
-              aria-label="Панель рабочего пространства"
-              className="sticky top-0 z-10 flex gap-1 border-b border-border bg-background px-4 py-3 md:px-8 xl:hidden"
+              className={workspace.current ? 'recipe-studio' : ''}
+              key={workspace.current?.recipe.id}
             >
-              <Button
-                type="button"
-                variant={panel === 'editor' ? 'secondary' : 'ghost'}
-                aria-pressed={panel === 'editor'}
-                onClick={() => setPanel('editor')}
-                className="min-w-0 flex-1"
+              <NumericValidityContext.Provider
+                value={workspace.setInputValidity}
               >
-                Редактор
-              </Button>
-              <Button
-                type="button"
-                variant={panel === 'preview' ? 'secondary' : 'ghost'}
-                aria-pressed={panel === 'preview'}
-                onClick={() => setPanel('preview')}
-                className="min-w-0 flex-1"
-              >
-                Предпросмотр
-              </Button>
-            </div>
-
-            <div className="min-w-0 flex-1 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(350px,38%)]">
-              <div className={panel === 'preview' ? 'hidden xl:block' : ''}>
-                <NumericValidityContext.Provider
-                  value={workspace.setInputValidity}
-                >
-                  <EditorWorkspace
-                    key={workspace.current?.recipe.id ?? 'empty'}
-                    recipe={workspace.current?.recipe ?? null}
-                    status={workspace.status}
-                    error={workspace.error}
-                    onChange={workspace.edit}
-                    onSave={() => {
-                      void workspace.flush().catch(() => undefined)
-                    }}
-                    onCreate={create}
-                    onAddDemo={addDemoRecipe}
-                    imageUrls={workspace.imageUrls}
-                    onAddImage={workspace.saveImage}
-                    onRemoveImage={workspace.removeImage}
-                    onRemoveStep={workspace.removeStep}
-                    onAltChange={workspace.updateImageAlt}
-                    onReorderImage={(id, offset) =>
-                      workspace.edit((recipe) => {
-                        const gallery = recipe.assets.filter(
-                          (asset) => asset.role === 'gallery',
-                        )
-                        const galleryIndex = gallery.findIndex(
-                          (asset) => asset.id === id,
-                        )
-                        const target = galleryIndex + offset
-                        if (
-                          galleryIndex < 0 ||
-                          target < 0 ||
-                          target >= gallery.length
-                        )
-                          return
-                        const from = recipe.assets.findIndex(
-                          (asset) => asset.id === gallery[galleryIndex].id,
-                        )
-                        const to = recipe.assets.findIndex(
-                          (asset) => asset.id === gallery[target].id,
-                        )
-                        const [asset] = recipe.assets.splice(from, 1)
-                        recipe.assets.splice(to, 0, asset)
-                      })
-                    }
-                    presentation={presentation}
-                    onPresentationChange={setPresentation}
-                  />
-                </NumericValidityContext.Provider>
-              </div>
-              <div className={panel === 'editor' ? 'hidden xl:block' : ''}>
-                <PreviewPanel
-                  key={JSON.stringify([
-                    workspace.current?.recipe.id,
-                    presentation.formatId,
-                    presentation.orientation,
-                  ])}
+                <EditorWorkspace
+                  key={workspace.current?.recipe.id ?? 'empty'}
                   recipe={workspace.current?.recipe ?? null}
+                  status={workspace.status}
+                  error={workspace.error}
+                  onChange={workspace.edit}
+                  onSave={() => {
+                    void workspace.flush().catch(() => undefined)
+                  }}
+                  onCreate={create}
+                  onAddDemo={addDemoRecipe}
                   imageUrls={workspace.imageUrls}
-                  presentation={presentation}
+                  onAddImage={workspace.saveImage}
+                  onRemoveImage={workspace.removeImage}
+                  onRemoveStep={workspace.removeStep}
+                  onAltChange={workspace.updateImageAlt}
+                  onReorderImage={(id, offset) =>
+                    workspace.edit((recipe) => {
+                      const gallery = recipe.assets.filter(
+                        (asset) => asset.role === 'gallery',
+                      )
+                      const galleryIndex = gallery.findIndex(
+                        (asset) => asset.id === id,
+                      )
+                      const target = galleryIndex + offset
+                      if (
+                        galleryIndex < 0 ||
+                        target < 0 ||
+                        target >= gallery.length
+                      )
+                        return
+                      const from = recipe.assets.findIndex(
+                        (asset) => asset.id === gallery[galleryIndex].id,
+                      )
+                      const to = recipe.assets.findIndex(
+                        (asset) => asset.id === gallery[target].id,
+                      )
+                      const [asset] = recipe.assets.splice(from, 1)
+                      recipe.assets.splice(to, 0, asset)
+                    })
+                  }
+                  onFocusTarget={(id) => setFocusTarget({ id })}
                 />
-              </div>
+              </NumericValidityContext.Provider>
+              {workspace.current && (
+                <>
+                  <PreviewPanel
+                    key={JSON.stringify([
+                      workspace.current?.recipe.id,
+                      presentation.formatId,
+                      presentation.orientation,
+                    ])}
+                    recipe={workspace.current?.recipe ?? null}
+                    imageUrls={workspace.imageUrls}
+                    presentation={presentation}
+                    focusTarget={focusTarget}
+                  />
+                  <PresentationSettings
+                    presentation={presentation}
+                    onChange={setPresentation}
+                  />
+                </>
+              )}
             </div>
-          </>
+          </div>
         ) : (
           <WorkspacePage
             section={section}

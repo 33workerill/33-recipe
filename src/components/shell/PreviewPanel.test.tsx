@@ -1,7 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { RecipeRenderer } from '@/features/recipes/presentation/RecipeRenderer'
-import { EditorWorkspace } from '@/components/shell/EditorWorkspace'
 import { createDemoRecipe } from '@/features/recipes/data/development-recipe'
 import { DEFAULT_PRESENTATION } from '@/features/recipes/presentation'
 
@@ -64,31 +63,5 @@ describe('recipe source and presentation settings', () => {
     expect(container.querySelector('.recipe-step-number')).toHaveTextContent(
       '01',
     )
-  })
-  it('places presentation controls in editor section 06', () => {
-    const changes: string[] = []
-    render(
-      <EditorWorkspace
-        recipe={createDemoRecipe()}
-        status="saved"
-        error={null}
-        onChange={() => undefined}
-        onSave={() => undefined}
-        onCreate={() => undefined}
-        imageUrls={{}}
-        onAddImage={async () => undefined}
-        onRemoveImage={async () => undefined}
-        onRemoveStep={async () => undefined}
-        onAltChange={() => undefined}
-        onReorderImage={() => undefined}
-        presentation={DEFAULT_PRESENTATION}
-        onPresentationChange={(next) => changes.push(next.formatId)}
-      />,
-    )
-    fireEvent.click(screen.getByText('Оформление'))
-    fireEvent.change(screen.getByLabelText('Формат'), {
-      target: { value: 'a4-duplex' },
-    })
-    expect(changes).toEqual(['a4-duplex'])
   })
 })

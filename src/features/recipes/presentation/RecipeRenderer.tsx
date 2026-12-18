@@ -66,6 +66,7 @@ function RecipeContent({ recipe, imageUrls, presentation }: Props) {
         {presentation.imageFirst && coverImage}
         <header
           data-layout-container
+          data-anchor="intro"
           className="recipe-intro"
           data-long-heading={
             recipe.title.length + recipe.category.length > 36 ||
@@ -136,6 +137,7 @@ function RecipeContent({ recipe, imageUrls, presentation }: Props) {
               data-layout-container
               className="recipe-ingredient-group"
               key={group.id}
+              data-anchor={group.id}
             >
               {group.title &&
                 group.ingredients.some(
@@ -153,7 +155,11 @@ function RecipeContent({ recipe, imageUrls, presentation }: Props) {
                       item.note?.trim(),
                   )
                   .map((item) => (
-                    <li data-layout-unit="ingredients" key={item.id}>
+                    <li
+                      data-layout-unit="ingredients"
+                      key={item.id}
+                      data-anchor={item.id}
+                    >
                       <span>
                         {item.name}
                         {item.note && <small> · {item.note}</small>}
@@ -186,7 +192,7 @@ function RecipeContent({ recipe, imageUrls, presentation }: Props) {
                     step.assetIds?.some((id) => imageUrls[id])),
               )
               .map((step) => (
-                <li data-layout-container key={step.id}>
+                <li data-layout-container key={step.id} data-anchor={step.id}>
                   <span className="recipe-step-number">
                     {String(recipe.steps.indexOf(step) + 1).padStart(2, '0')}
                   </span>
@@ -245,6 +251,7 @@ function RecipeContent({ recipe, imageUrls, presentation }: Props) {
         ) && (
           <section
             data-layout-unit="extras"
+            data-anchor="nutrition"
             className="recipe-section recipe-nutrition"
           >
             <h2>Пищевая ценность · {basisLabels[recipe.nutrition.basis]}</h2>
@@ -272,7 +279,11 @@ function RecipeContent({ recipe, imageUrls, presentation }: Props) {
           </section>
         )}
       {presentation.showTips && recipe.tips.trim() && (
-        <section data-layout-unit="extras" className="recipe-callout">
+        <section
+          data-layout-unit="extras"
+          data-anchor="recipe-tips"
+          className="recipe-callout"
+        >
           <h2>Совет</h2>
           <p>{recipe.tips}</p>
         </section>
@@ -280,6 +291,7 @@ function RecipeContent({ recipe, imageUrls, presentation }: Props) {
       {presentation.showNotes && recipe.notes.trim() && (
         <section
           data-layout-unit="extras"
+          data-anchor="recipe-notes"
           className="recipe-section recipe-notes"
         >
           <h2>Заметки</h2>

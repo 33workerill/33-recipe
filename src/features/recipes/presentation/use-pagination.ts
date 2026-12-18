@@ -12,10 +12,11 @@ export function usePagination(
   const sourceRef = useRef<HTMLDivElement>(null)
   const measurementRef = useRef<HTMLDivElement>(null)
   const [result, setResult] = useState<{
+    presentation: RecipePresentation
     key: string
     pages: MeasuredPage[]
     error: string
-  }>({ key: '', pages: [], error: '' })
+  }>({ presentation, key: '', pages: [], error: '' })
   // Ignore timestamps from autosave. Scheduling by rendered content coalesces
   // keystrokes and prevents duplicate passes when the workspace refreshes.
   const key = JSON.stringify([
@@ -26,6 +27,7 @@ export function usePagination(
   const duplex = isDuplexFormat(presentation.formatId)
   const enabled = Boolean(recipe)
   useEffect(() => {
+    if (result.key === key) return
     let cancelled = false
     const source =
       sourceRef.current?.querySelector<HTMLElement>('.recipe-paper')
@@ -44,11 +46,12 @@ export function usePagination(
         const pages = paginateRecipeElement(source, host, {
           duplex,
         })
-        if (!cancelled) setResult({ key, pages, error: '' })
+        if (!cancelled) setResult({ key, pages, presentation, error: '' })
       } catch (error) {
         host.replaceChildren()
         if (!cancelled)
           setResult({
+            presentation,
             key,
             pages: [],
             error:
@@ -65,11 +68,13 @@ export function usePagination(
       window.clearTimeout(timer)
       cancelled = true
     }
-  }, [key, enabled, duplex])
+  }, [key, enabled, duplex, presentation, result.key])
   return {
     sourceRef,
     measurementRef,
-    pages: result.key === key ? result.pages : [],
+    // Keep the last complete preview on screen during typing. Export still requires ready.
+    displayedStyle: result.presentation,
+    pages: result.pages,
     error: result.key === key ? result.error : '',
     ready: result.key === key,
   }

@@ -50,6 +50,17 @@ describe('physical recipe pagination', () => {
     expect(getPageGeometry('long-note', 'portrait').adaptive).toBe(true)
     expect(isDuplexFormat('a5-duplex')).toBe(true)
   })
+  it('maps editor targets to the sheet containing each block', () => {
+    const { source, host, fits } = fixture()
+    source
+      .querySelector('[data-layout-unit="method"]')!
+      .setAttribute('data-anchor', 'step-id')
+    source
+      .querySelector('[data-height="20"]')!
+      .setAttribute('data-anchor', 'recipe-notes')
+    const pages = paginateRecipeElement(source, host, { duplex: false, fits })
+    expect(pages.map((p) => p.anchors)).toEqual([['step-id'], ['recipe-notes']])
+  })
   it('measures photo + simultaneous ingredient/method columns + nutrition + advice cumulatively', () => {
     const { source, host, fits } = fixture()
     const pages = paginateRecipeElement(source, host, {
