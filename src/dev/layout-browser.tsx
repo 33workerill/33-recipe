@@ -16,6 +16,14 @@ import {
   pageGeometryViolations,
 } from '@/features/recipes/presentation/pagination'
 import { PreviewPanel } from '@/components/shell/PreviewPanel'
+import { defaults, planExport, pixelSize } from '@/features/recipes/export/plan'
+import {
+  composeFace,
+  encode,
+  makePage,
+  rasterize,
+} from '@/features/recipes/export/render'
+import { setDensity } from '@/features/recipes/export/density'
 import '@/styles/index.css'
 
 // Browser-only regression fixture. Never reads or writes the user's repository.
@@ -68,6 +76,8 @@ const rootNode = document.getElementById('root')!
 rootNode.innerHTML =
   '<label>Набор <select id="filter"><option value="all">Все форматы</option><option value="extreme">Длинные заголовки и эмодзи</option><option value="long-note">Long Note</option><option value="no-photo">A4 без фотографии</option><option value="long-token">A5 длинное слово</option></select></label><button id="run">Проверить все страницы</button><pre id="results">Готово к проверке</pre><div id="showcase"></div><div class="recipe-measurement"><div id="source"></div><div id="measure"></div></div>'
 const sourceRoot = createRoot(document.getElementById('source')!)
+const filter = document.querySelector<HTMLSelectElement>('#filter')!
+filter.add(new Option('Экспорт PNG и JPEG', 'export'))
 const showRoot = createRoot(document.getElementById('showcase')!)
 const host = document.getElementById('measure')!
 const results = document.getElementById('results')!
@@ -86,6 +96,7 @@ button.onclick = async () => {
           const subset = (
             document.getElementById('filter') as HTMLSelectElement
           ).value
+          if (subset === 'export' && content === 'long') continue
           if (
             ['no-photo', 'long-token'].includes(subset) &&
             (styleId !== 'monochrome' ||
@@ -229,6 +240,49 @@ button.onclick = async () => {
               throw new Error('Text changed, duplicated or missing')
             if (images !== source.querySelectorAll('img').length)
               throw new Error('Image missing or duplicated')
+            if (subset === 'export') {
+              const plan = planExport(
+                presentation,
+                pages.length,
+                pages[0].heightPx,
+                defaults(presentation),
+              )
+              const getPage = makePage(source, pages)
+              const { width, height } = pixelSize(plan.paper, 96)
+              for (const [i, face] of plan.faces.entries()) {
+                const sheet = await composeFace(plan, face, getPage)
+                if (
+                  sheet.querySelector('[data-recipe-page-content]')
+                    ?.textContent !==
+                  new DOMParser().parseFromString(pages[i].html, 'text/html')
+                    .body.textContent
+                )
+                  throw new Error('Export content changed')
+                for (const mime of ['image/png', 'image/jpeg']) {
+                  const canvas = await rasterize(sheet, plan, width, height)
+                  const bytes = setDensity(await encode(canvas, mime, 0.94), 96)
+                  const bitmap = await createImageBitmap(
+                    new Blob([new Uint8Array(bytes)], { type: mime }),
+                  )
+                  if (bitmap.width !== width || bitmap.height !== height)
+                    throw new Error('Wrong output dimensions')
+                  if (pages[i].html) {
+                    const sample = document.createElement('canvas')
+                    const ctx = sample.getContext('2d')!
+                    ctx.drawImage(bitmap, 0, 0, 300, 150)
+                    const data = ctx.getImageData(0, 0, 300, 150).data
+                    if (
+                      !data.some(
+                        (value, index) =>
+                          index % 4 === 0 && Math.abs(value - data[0]) > 10,
+                      )
+                    )
+                      throw new Error('Blank page')
+                  }
+                  bitmap.close()
+                }
+              }
+            }
             report.push({
               styleId,
               formatId,

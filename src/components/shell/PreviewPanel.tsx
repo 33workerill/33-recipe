@@ -5,7 +5,8 @@ import {
   useSyncExternalStore,
   type CSSProperties,
 } from 'react'
-import { ChevronLeft, ChevronRight, FileDown } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ExportDialog } from '@/components/shell/ExportDialog'
 import { createPortal } from 'react-dom'
 import { Button } from '@/components/ui/button'
 import { RecipeRenderer } from '@/features/recipes/presentation/RecipeRenderer'
@@ -137,15 +138,20 @@ export function PreviewPanel({
                 : 'Предпросмотр рецепта'}
             </h2>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            disabled
-            title="Экспорт появится в Phase 08"
-          >
-            <FileDown aria-hidden="true" />
-            Экспорт
-          </Button>
+          <ExportDialog
+            title={recipe?.title || 'Рецепт'}
+            style={presentation}
+            pages={measuredPages}
+            source={sourceRef}
+            current={visiblePages[0]}
+            missingPhotos={
+              !!recipe?.assets.some(
+                (asset) =>
+                  (asset.role !== 'step' || presentation.showStepImages) &&
+                  !imageUrls[asset.id],
+              )
+            }
+          />
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <div
