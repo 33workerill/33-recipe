@@ -188,6 +188,11 @@
     line-height: 1.42;
     overflow-wrap: anywhere;
   }
+  .recipe-paper .recipe-intro,
+  .recipe-paper .recipe-facts,
+  .recipe-paper .recipe-facts > div {
+    min-width: 0;
+  }
   .recipe-paper.recipe-font-editorial {
     --recipe-font: Georgia, 'Times New Roman', serif;
   }
@@ -228,7 +233,8 @@
     gap: 4mm;
   }
   .recipe-front-composition.recipe-photo-last .recipe-cover {
-    order: 3;
+    grid-column: 1 / -1;
+    grid-row: auto;
   }
   .recipe-intro h1 {
     max-width: 18ch;
@@ -456,8 +462,11 @@
   }
   .recipe-style-restaurant .recipe-front-composition {
     display: flex;
-    flex-direction: column-reverse;
+    flex-direction: column;
     text-align: center;
+  }
+  .recipe-style-restaurant .recipe-front-composition > * {
+    width: 100%;
   }
   .recipe-style-restaurant .recipe-cover {
     height: min(90mm, calc(var(--content-height) * 0.35));
@@ -518,6 +527,12 @@
     grid-row: 1;
     writing-mode: vertical-rl;
     max-height: min(65mm, calc(var(--content-height) * 0.5));
+  }
+  .recipe-style-japanese .recipe-intro[data-long-heading='true'] {
+    writing-mode: horizontal-tb;
+    max-height: none;
+    grid-column: 1 / -1;
+    grid-row: auto;
   }
   .recipe-style-japanese .recipe-intro h1 {
     font-size: max(9pt, calc(25pt * var(--recipe-scale, 1)));
@@ -593,28 +608,30 @@
     height: auto;
     padding-bottom: 6mm;
   }
-  .recipe-format-book-spread .recipe-main-columns {
-    gap: 12mm;
-  }
-  .recipe-format-book-spread .recipe-method {
-    border-left: 0.3mm solid var(--rule);
-    padding-left: 8mm;
-  }
   .recipe-side-front .recipe-front-composition {
     grid-template-columns: 1fr;
+  }
+  .recipe-side-front .recipe-intro {
+    grid-column: auto;
+    grid-row: auto;
+    writing-mode: horizontal-tb;
+    max-height: none;
+  }
+  .recipe-side-front .recipe-front-composition .recipe-cover {
+    grid-column: auto;
+    grid-row: auto;
   }
   .recipe-side-front .recipe-cover {
     height: min(110mm, calc(var(--content-height) * 0.45));
   }
   /* Swiss A4 portrait: one clear grid, 10pt body, restrained photo and strong title. */
   .recipe-style-monochrome.recipe-format-a4[data-orientation='portrait']
-    .recipe-front-composition:not(:has(.recipe-cover))
+    .recipe-front-composition:is(.recipe-photo-last, :not(:has(.recipe-cover)))
     .recipe-intro {
     grid-column: 1 / -1;
   }
   .recipe-style-monochrome.recipe-format-a4[data-orientation='portrait'] {
     --page-padding: 14mm;
-    --recipe-accent: #191919 !important;
   }
   .recipe-style-monochrome.recipe-format-a4[data-orientation='portrait']
     .recipe-page-content {
@@ -628,10 +645,11 @@
     gap: 4mm 7mm;
   }
   .recipe-style-monochrome.recipe-format-a4[data-orientation='portrait']
+    .recipe-front-composition:not(.recipe-photo-last)
     .recipe-cover {
     height: 48mm;
     grid-column: 2;
-    grid-row: 1 / span 2;
+    grid-row: 1;
   }
   .recipe-style-monochrome.recipe-format-a4[data-orientation='portrait']
     .recipe-intro {
@@ -691,15 +709,9 @@
   .recipe-preview-pages {
     display: flex;
     width: max-content;
-    max-width: 100%;
-    justify-content: center;
     align-items: start;
     gap: 16px;
     margin-inline: auto;
-  }
-  .recipe-preview-duplex {
-    display: grid;
-    grid-template-columns: repeat(2, max-content);
   }
   .recipe-measurement {
     position: fixed;

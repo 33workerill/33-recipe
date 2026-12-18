@@ -19,12 +19,51 @@ describe('recipe source and presentation settings', () => {
     expect(page.getAttribute('style')).toContain('--page-height: 297mm')
     expect(page).not.toHaveTextContent('33 RECIPE')
     expect(
-      page.querySelectorAll('[data-layout-unit="ingredients"]'),
+      page.querySelectorAll('li[data-layout-unit="ingredients"]'),
     ).toHaveLength(9)
     expect(page.querySelectorAll('[data-layout-unit="method"]')).toHaveLength(6)
     expect(page).toHaveTextContent('Пищевая ценность')
+    expect(page).toHaveTextContent('на порцию')
+    expect(page).toHaveTextContent('28 г белков')
     expect(page).toHaveTextContent('Совет')
     expect(page).toHaveTextContent('Заметки')
+  })
+  it('keeps a photo-only step, its number and the selected cover order', () => {
+    const recipe = createDemoRecipe()
+    recipe.steps = [
+      {
+        ...recipe.steps[0],
+        title: '',
+        instruction: '',
+        durationMinutes: undefined,
+        assetIds: ['photo'],
+      },
+    ]
+    recipe.assets = [
+      {
+        id: 'cover',
+        filename: 'cover.png',
+        altText: 'Обложка',
+        width: 100,
+        height: 100,
+        mimeType: 'image/png',
+        role: 'cover',
+      },
+    ]
+    const { container } = render(
+      <RecipeRenderer
+        recipe={recipe}
+        imageUrls={{ cover: 'blob:cover', photo: 'blob:step' }}
+        presentation={{ ...DEFAULT_PRESENTATION, imageFirst: false }}
+      />,
+    )
+    expect(
+      container.querySelector('.recipe-facts + .recipe-cover'),
+    ).toBeInTheDocument()
+    expect(container.querySelector('.recipe-step-image')).toBeInTheDocument()
+    expect(container.querySelector('.recipe-step-number')).toHaveTextContent(
+      '01',
+    )
   })
   it('places presentation controls in editor section 06', () => {
     const changes: string[] = []

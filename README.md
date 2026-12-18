@@ -8,6 +8,12 @@ React 19, TypeScript, Vite, Tailwind CSS 4, компоненты shadcn/ui и Lu
 
 ## Локальный запуск
 
+Готовую автономную версию `portable/33-RECIPE.html` можно открыть двойным щелчком в Edge без сервера и интернета. Чтобы пересобрать файл из исходников, после `npm ci` выполните `npm run build:portable`. Для знакомства с редактором нажмите «Добавить тестовый рецепт» на стартовом экране или в разделе «Мои рецепты».
+
+Хранилища сайта и локального файла независимы. Используйте тот же браузер, профиль и путь к файлу. Перед переносом сохраните JSON-копию в настройках и отдельно сохраните исходные фотографии. В HTML-файле нет пользовательских данных.
+
+Для запуска сервера разработки выполните команды ниже.
+
 ```bash
 npm ci
 npm run dev
@@ -22,17 +28,18 @@ npm run dev
 
 ## Команды
 
-| Команда                | Назначение                                   |
-| ---------------------- | -------------------------------------------- |
-| `npm run dev`          | Сервер разработки                            |
-| `npm run build`        | Проверка типов и production-сборка в `dist/` |
-| `npm run preview`      | Локальный просмотр сборки                    |
-| `npm run lint`         | ESLint                                       |
-| `npm run typecheck`    | TypeScript strict check                      |
-| `npm run format`       | Форматирование Prettier                      |
-| `npm run format:check` | Проверка форматирования                      |
-| `npm run test`         | Vitest в режиме наблюдения                   |
-| `npm run test:run`     | Однократный прогон Vitest                    |
+| Команда                  | Назначение                                   |
+| ------------------------ | -------------------------------------------- |
+| `npm run dev`            | Сервер разработки                            |
+| `npm run build`          | Проверка типов и production-сборка в `dist/` |
+| `npm run build:portable` | Автономный HTML в `portable/`                |
+| `npm run preview`        | Локальный просмотр сборки                    |
+| `npm run lint`           | ESLint                                       |
+| `npm run typecheck`      | TypeScript strict check                      |
+| `npm run format`         | Форматирование Prettier                      |
+| `npm run format:check`   | Проверка форматирования                      |
+| `npm run test`           | Vitest в режиме наблюдения                   |
+| `npm run test:run`       | Однократный прогон Vitest                    |
 
 Перед отправкой изменений запустите `npm ci`, `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run test:run` и `npm run build`. JSON backup включает рецепт и метаданные, но не файлы изображений.
 

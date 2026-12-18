@@ -16,32 +16,37 @@ export function usePagination(
     pages: MeasuredPage[]
     error: string
   }>({ key: '', pages: [], error: '' })
-  const key = JSON.stringify([recipe, presentation, imageUrls])
+  // Ignore timestamps from autosave. Scheduling by rendered content coalesces
+  // keystrokes and prevents duplicate passes when the workspace refreshes.
+  const key = JSON.stringify([
+    recipe && { ...recipe, updatedAt: undefined },
+    presentation,
+    imageUrls,
+  ])
+  const duplex = isDuplexFormat(presentation.formatId)
+  const enabled = Boolean(recipe)
   useEffect(() => {
     let cancelled = false
     const source =
       sourceRef.current?.querySelector<HTMLElement>('.recipe-paper')
     const host = measurementRef.current
-    if (!source || !host || !recipe) return
+    if (!source || !host || !enabled) return
     const measure = async () => {
-      await document.fonts?.ready
-      await Promise.all(
-        [...source.querySelectorAll('img')].map((image) =>
-          image.complete
-            ? Promise.resolve()
-            : new Promise<void>((resolve) => {
-                image.addEventListener('load', () => resolve(), { once: true })
-                image.addEventListener('error', () => resolve(), { once: true })
-              }),
-        ),
-      )
-      if (cancelled) return
       try {
+        await document.fonts?.ready
+        if (cancelled) return
+        await Promise.all(
+          [...source.querySelectorAll('img')].map((image) =>
+            image.decode().catch(() => undefined),
+          ),
+        )
+        if (cancelled) return
         const pages = paginateRecipeElement(source, host, {
-          duplex: isDuplexFormat(presentation.formatId),
+          duplex,
         })
         if (!cancelled) setResult({ key, pages, error: '' })
       } catch (error) {
+        host.replaceChildren()
         if (!cancelled)
           setResult({
             key,
@@ -54,11 +59,13 @@ export function usePagination(
       }
     }
     // jsdom has no layout engine. Geometry is covered by the browser regression.
-    if (source.getBoundingClientRect().width) void measure()
+    if (!source.getBoundingClientRect().width) return
+    const timer = window.setTimeout(() => void measure(), 90)
     return () => {
+      window.clearTimeout(timer)
       cancelled = true
     }
-  }, [key, recipe, presentation, imageUrls])
+  }, [key, enabled, duplex])
   return {
     sourceRef,
     measurementRef,

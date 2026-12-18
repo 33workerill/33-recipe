@@ -178,6 +178,7 @@ export function StepEditor({
               <NumericField
                 id={`step-temperature-${step.id}`}
                 label="Температура, °C"
+                min={-273.15}
                 value={step.temperatureCelsius}
                 onChange={(value) =>
                   updateStep(index, (item) => {

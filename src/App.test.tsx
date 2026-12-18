@@ -82,16 +82,15 @@ describe('Recipe workspace', () => {
     expect(screen.getByText('семейный')).toBeInTheDocument()
   })
 
-  it('adds one development demo recipe and reopens it instead of duplicating', async () => {
+  it('opens the demo from the start screen and reuses it from the library', async () => {
     renderShell()
     const navigation = screen.getByRole('navigation', {
       name: 'Основная навигация',
     })
     fireEvent.click(
-      within(navigation).getByRole('button', { name: 'Мои рецепты' }),
-    )
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Добавить тестовый рецепт' }),
+      within(screen.getByRole('main')).getByRole('button', {
+        name: 'Добавить тестовый рецепт',
+      }),
     )
     expect(
       await screen.findByRole('textbox', { name: 'Название' }),
@@ -100,9 +99,10 @@ describe('Recipe workspace', () => {
     fireEvent.click(
       within(navigation).getByRole('button', { name: 'Мои рецепты' }),
     )
-    expect(
-      await screen.findByText('Пицца Маргарита — ТЕСТ'),
-    ).toBeInTheDocument()
+    await screen.findByRole('heading', { level: 1, name: 'Мои рецепты' })
+    expect(await screen.findByRole('article')).toHaveTextContent(
+      'Пицца Маргарита — ТЕСТ',
+    )
     fireEvent.click(
       screen.getByRole('button', { name: 'Добавить тестовый рецепт' }),
     )
@@ -146,12 +146,17 @@ describe('Recipe workspace', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Инструкция' }), {
       target: { value: 'Смешайте\nи выпекайте.' },
     })
+    const temperature = screen.getByRole('textbox', { name: 'Температура, °C' })
+    fireEvent.change(temperature, { target: { value: '−18,5' } })
+    expect(temperature).toHaveAttribute('aria-invalid', 'false')
     expect(screen.getByText('Черновик')).toBeInTheDocument()
     await waitFor(
       () => expect(screen.getByRole('status')).toHaveTextContent('Сохранено'),
       { timeout: 3000 },
     )
     expect(screen.getByRole('button', { name: 'Экспорт' })).toBeDisabled()
+    const [saved] = await new RecipeRepository().list()
+    expect(saved.recipe.steps[0].temperatureCelsius).toBe(-18.5)
   })
 
   it('supports library search and keeps mobile navigation accessible', async () => {

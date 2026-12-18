@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import {
   Camera,
   FileText,
+  FlaskConical,
   ListOrdered,
   NotebookPen,
   Palette,
@@ -39,6 +40,7 @@ type Props = {
   onChange: (change: (recipe: Recipe) => void) => void
   onSave: () => void
   onCreate: () => void
+  onAddDemo?: () => void
   imageUrls: Record<string, string>
   onAddImage: (
     file: File,
@@ -146,7 +148,7 @@ function TagEditor({
           {recipe.tags.map((value, index) => (
             <span
               key={`${value}-${index}`}
-              className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-3 py-1 text-xs"
+              className="inline-flex max-w-full items-center gap-1 rounded-full wrap-anywhere border border-border bg-surface px-3 py-1 text-xs"
             >
               {value}
               <button
@@ -346,6 +348,7 @@ export function EditorWorkspace({
   onChange,
   onSave,
   onCreate,
+  onAddDemo,
   imageUrls,
   onAddImage,
   onRemoveImage,
@@ -369,11 +372,11 @@ export function EditorWorkspace({
       className="mx-auto w-full max-w-[860px] px-5 py-7 sm:px-8 sm:py-9 lg:px-10"
     >
       <div className="flex flex-wrap items-start justify-between gap-5 border-b border-border pb-7">
-        <div className="max-w-xl">
+        <div className="min-w-0 max-w-xl wrap-anywhere">
           <p className="type-caption uppercase tracking-[0.16em] text-muted-foreground">
             Ваша рабочая область
           </p>
-          <h1 className="mt-3 break-words text-[clamp(1.75rem,3vw,2.35rem)] font-semibold tracking-[-0.055em]">
+          <h1 className="mt-3 wrap-anywhere text-[clamp(1.75rem,3vw,2.35rem)] font-semibold tracking-[-0.055em]">
             {recipe?.title || 'Редактор рецепта'}
           </h1>
           <p className="mt-3 max-w-lg text-sm leading-6 text-muted-foreground">
@@ -412,14 +415,16 @@ export function EditorWorkspace({
             Черновики хранятся только в этом браузере. Сохраните резервную копию
             в настройках.
           </p>
-          <Button
-            type="button"
-            variant="primary"
-            className="mt-6"
-            onClick={onCreate}
-          >
-            <Plus /> Новый рецепт
-          </Button>
+          <div className="mt-6 flex flex-wrap justify-center gap-2">
+            <Button type="button" variant="primary" onClick={onCreate}>
+              <Plus /> Новый рецепт
+            </Button>
+            {onAddDemo && (
+              <Button type="button" variant="outline" onClick={onAddDemo}>
+                <FlaskConical /> Добавить тестовый рецепт
+              </Button>
+            )}
+          </div>
         </div>
       ) : (
         <>
@@ -454,7 +459,7 @@ export function EditorWorkspace({
               </ul>
             </div>
           )}
-          <div className="mt-7 rounded-2xl border border-border bg-surface px-5 py-5 sm:px-6">
+          <div className="mt-7 rounded-2xl wrap-anywhere border border-border bg-surface px-5 py-5 sm:px-6">
             <p className="type-caption uppercase tracking-[0.14em] text-muted-foreground">
               Текущий рецепт
             </p>
@@ -469,7 +474,7 @@ export function EditorWorkspace({
           <div className="mt-9 flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold">Содержание рецепта</h2>
             <span className="type-caption text-muted-foreground">
-              5 разделов
+              6 разделов
             </span>
           </div>
           <Accordion type="multiple" defaultValue={['basics']} className="mt-3">

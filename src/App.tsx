@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { AppSidebar, MobileNavigation } from '@/components/shell/AppSidebar'
 import { EditorWorkspace } from '@/components/shell/EditorWorkspace'
 import { PreviewPanel } from '@/components/shell/PreviewPanel'
@@ -20,55 +20,29 @@ function App() {
     workspace.current?.recipe.id,
   )
 
-  const navigate = (next: WorkspaceSection) => {
-    void workspace
-      .prepareSwitch()
+  // Opening a recipe can finish after another navigation (e.g. while the
+  // library is refreshing). Only the most recent action may switch panels.
+  const navigation = useRef(0)
+  const switchAfter = (
+    operation: Promise<void>,
+    next: WorkspaceSection = 'editor',
+  ) => {
+    const request = ++navigation.current
+    void operation
       .then(() => {
+        if (request !== navigation.current) return
         setSection(next)
         if (next === 'editor') setPanel('editor')
       })
       .catch(workspace.reportError)
   }
 
-  const create = () => {
-    void workspace
-      .create()
-      .then(() => {
-        setSection('editor')
-        setPanel('editor')
-      })
-      .catch(workspace.reportError)
-  }
-
-  const open = (id: string) => {
-    void workspace
-      .open(id)
-      .then(() => {
-        setSection('editor')
-        setPanel('editor')
-      })
-      .catch(workspace.reportError)
-  }
-
-  const duplicate = (id: string) => {
-    void workspace
-      .duplicate(id)
-      .then(() => {
-        setSection('editor')
-        setPanel('editor')
-      })
-      .catch(workspace.reportError)
-  }
-
-  const addDemoRecipe = () => {
-    void workspace
-      .addDemoRecipe()
-      .then(() => {
-        setSection('editor')
-        setPanel('editor')
-      })
-      .catch(workspace.reportError)
-  }
+  const navigate = (next: WorkspaceSection) =>
+    switchAfter(workspace.prepareSwitch(), next)
+  const create = () => switchAfter(workspace.create())
+  const open = (id: string) => switchAfter(workspace.open(id))
+  const duplicate = (id: string) => switchAfter(workspace.duplicate(id))
+  const addDemoRecipe = () => switchAfter(workspace.addDemoRecipe())
 
   return (
     <div className="flex min-h-svh min-w-0 bg-background text-foreground">
@@ -101,7 +75,7 @@ function App() {
             <div
               role="group"
               aria-label="Панель рабочего пространства"
-              className="flex gap-1 border-b border-border px-4 py-3 md:px-8 xl:hidden"
+              className="sticky top-0 z-10 flex gap-1 border-b border-border bg-background px-4 py-3 md:px-8 xl:hidden"
             >
               <Button
                 type="button"
@@ -138,6 +112,7 @@ function App() {
                       void workspace.flush().catch(() => undefined)
                     }}
                     onCreate={create}
+                    onAddDemo={addDemoRecipe}
                     imageUrls={workspace.imageUrls}
                     onAddImage={workspace.saveImage}
                     onRemoveImage={workspace.removeImage}
@@ -175,6 +150,11 @@ function App() {
               </div>
               <div className={panel === 'editor' ? 'hidden xl:block' : ''}>
                 <PreviewPanel
+                  key={JSON.stringify([
+                    workspace.current?.recipe.id,
+                    presentation.formatId,
+                    presentation.orientation,
+                  ])}
                   recipe={workspace.current?.recipe ?? null}
                   imageUrls={workspace.imageUrls}
                   presentation={presentation}

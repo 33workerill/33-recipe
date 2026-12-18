@@ -87,6 +87,39 @@ function splitUnit(
   return [first, rest]
 }
 
+// Never split a surrogate pair, combining mark or joined emoji between sheets.
+const graphemes = new Intl.Segmenter('ru', { granularity: 'grapheme' })
+
+function findSplit(
+  node: HTMLElement,
+  accepts: (prefix: HTMLElement) => boolean,
+) {
+  const text = node.textContent ?? ''
+  const words = [...text.matchAll(/\s+/g)]
+    .map((match) => match.index + match[0].length)
+    .filter((index) => index < text.length)
+  const search = (offsets: number[]) => {
+    let low = 0
+    let high = offsets.length - 1
+    let best: [HTMLElement, HTMLElement] | null = null
+    while (low <= high) {
+      const middle = Math.floor((low + high) / 2)
+      const parts = splitUnit(node, offsets[middle])
+      if (accepts(parts[0])) {
+        best = parts
+        low = middle + 1
+      } else high = middle - 1
+    }
+    return best
+  }
+  const best = search(words)
+  if (best) return best
+  const firstToken = text.slice(0, words[0] ?? text.length)
+  return search(
+    [...graphemes.segment(firstToken)].slice(1).map((part) => part.index),
+  )
+}
+
 /** One bounded, synchronous pass after fonts and images are ready. No density
  * guesses, font shrinking, ResizeObserver feedback or screen-dependent sizes. */
 export function paginateRecipeElement(
@@ -135,10 +168,12 @@ export function paginateRecipeElement(
       'recipe-side-back',
       options.duplex && pageFace % 2 === 1,
     )
-    if (pageFace > 0 && !content.querySelector('.recipe-intro')) {
+    if (pageFace > 0 && items.size && !content.querySelector('.recipe-intro')) {
       const title = document.createElement('p')
       title.className = 'recipe-continuation-title'
-      title.textContent = source.dataset.recipeTitle ?? ''
+      const name = source.dataset.recipeTitle?.trim()
+      // Only the running header is optional. The full title belongs to the intro.
+      title.textContent = name && name.length <= 60 ? name : 'Продолжение'
       content.prepend(title)
     }
     host.replaceChildren(page)
@@ -164,6 +199,26 @@ export function paginateRecipeElement(
     while (queue.length) {
       const unit = queue[0]
       const candidate = new Map(selection).set(unit.id, unit.node)
+      const next = queue[1]
+      // Keep a group heading with its first row, or a step with its first
+      // photo, when the pair fits together on a clean sheet.
+      if (
+        selection.size &&
+        next &&
+        (unit.node.matches('h3') ||
+          (next.node.matches('img.recipe-step-image') &&
+            next.node.parentElement === unit.node.parentElement))
+      ) {
+        const pair = new Map([
+          [unit.id, unit.node],
+          [next.id, next.node],
+        ])
+        if (
+          !accepts(new Map(candidate).set(next.id, next.node)) &&
+          accepts(pair, face + 1)
+        )
+          break
+      }
       if (accepts(candidate)) {
         selection = candidate
         queue.shift()
@@ -173,41 +228,17 @@ export function paginateRecipeElement(
       // Keep a complete step/block together when it fits the following page.
       if (selection.size && accepts(new Map([[unit.id, unit.node]]), face + 1))
         break
-      const text = unit.node.textContent ?? ''
-      if (!text.trim()) {
-        if (selection.size) break
-        throw new Error('Изображение или блок больше печатной области')
-      }
-      const boundaries = [...text.matchAll(/\s+/g)]
-        .map((match) => match.index! + match[0].length)
-        .filter((index) => index < text.length)
-      const offsets = boundaries.length
-        ? boundaries
-        : Array.from({ length: text.length - 1 }, (_, index) => index + 1)
-      let low = 0
-      let high = offsets.length - 1
-      let best: [HTMLElement, HTMLElement] | null = null
-      while (low <= high) {
-        const middle = Math.floor((low + high) / 2)
-        const parts = splitUnit(unit.node, offsets[middle])
-        if (accepts(new Map(selection).set(unit.id, parts[0]))) {
-          best = parts
-          low = middle + 1
-        } else high = middle - 1
-      }
-      // An exceptionally long first token can exceed a page before the first
-      // whitespace. In that case use the same measured search at character edges.
-      if (!best && boundaries.length) {
-        low = 1
-        high = offsets[0] - 1
-        while (low <= high) {
-          const middle = Math.floor((low + high) / 2)
-          const parts = splitUnit(unit.node, middle)
-          if (accepts(new Map(selection).set(unit.id, parts[0]))) {
-            best = parts
-            low = middle + 1
-          } else high = middle - 1
-        }
+      const best = findSplit(unit.node, (prefix) =>
+        accepts(new Map(selection).set(unit.id, prefix)),
+      )
+      if (best && selection.size) {
+        const heading = unit.node.querySelector('h2,h3')
+        if (
+          heading &&
+          (best[0].textContent?.trim().length ?? 0) <=
+            (heading.textContent?.trim().length ?? 0)
+        )
+          break
       }
       if (!best) {
         if (selection.size) break
@@ -220,6 +251,16 @@ export function paginateRecipeElement(
     }
     return progressed
   }
+  // Continuous notes and short recipes need only one candidate.
+  if (!options.duplex) {
+    const complete = new Map(units.map((unit) => [unit.id, unit.node]))
+    if (accepts(complete)) {
+      selection = complete
+      finish()
+      host.replaceChildren()
+      return pages
+    }
+  }
   const intro = units.filter((unit) => unit.flow === 'intro')
   const ingredients = units.filter((unit) => unit.flow === 'ingredients')
   const method = units.filter((unit) => unit.flow === 'method')
@@ -228,7 +269,7 @@ export function paginateRecipeElement(
     add(intro)
     if (intro.length) finish()
   }
-  if (options.duplex && selection.size) finish()
+  if (options.duplex && selection.size && face % 2 === 0) finish()
   while (ingredients.length || method.length || extras.length) {
     const count = ingredients.length + method.length + extras.length
     const before = selection.size

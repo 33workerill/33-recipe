@@ -12,6 +12,7 @@ export function getPageGeometry(
 ): PageGeometry {
   const page: PageGeometry = (() => {
     switch (formatId) {
+      case 'book-spread':
       case 'a4':
       case 'a4-duplex':
         return { widthMm: 210, heightMm: 297, adaptive: false }
@@ -26,8 +27,6 @@ export function getPageGeometry(
         return { widthMm: 120, heightMm: 120, adaptive: false }
       case 'mini-card':
         return { widthMm: 90, heightMm: 120, adaptive: false }
-      case 'book-spread':
-        return { widthMm: 420, heightMm: 297, adaptive: false }
       case 'long-note':
         return { widthMm: 148, heightMm: 0, adaptive: true }
     }

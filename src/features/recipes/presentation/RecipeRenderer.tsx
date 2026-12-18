@@ -17,6 +17,11 @@ const units: Record<string, string> = {
   pinch: 'щепотка',
   to_taste: 'по вкусу',
 }
+const basisLabels = {
+  per_serving: 'на порцию',
+  per_100g: 'на 100 г',
+  per_recipe: 'на весь рецепт',
+}
 const difficulty = { easy: 'Легко', medium: 'Средне', hard: 'Сложно' }
 
 type Props = {
@@ -44,21 +49,29 @@ function RecipeContent({ recipe, imageUrls, presentation }: Props) {
   )
   const imageClass =
     presentation.imageFit === 'contain' ? 'object-contain' : 'object-cover'
+  const coverImage = cover && (
+    <img
+      data-layout-unit="intro"
+      src={imageUrls[cover.id]}
+      alt={cover.altText || recipe.title}
+      className={`recipe-cover ${imageClass}`}
+    />
+  )
   return (
     <>
       <div
         data-layout-container
         className={`recipe-front-composition ${presentation.imageFirst ? '' : 'recipe-photo-last'}`}
       >
-        {cover && (
-          <img
-            data-layout-unit="intro"
-            src={imageUrls[cover.id]}
-            alt={cover.altText || recipe.title}
-            className={`recipe-cover ${imageClass}`}
-          />
-        )}
-        <header data-layout-container className="recipe-intro">
+        {presentation.imageFirst && coverImage}
+        <header
+          data-layout-container
+          className="recipe-intro"
+          data-long-heading={
+            recipe.title.length + recipe.category.length > 36 ||
+            recipe.description.length > 90
+          }
+        >
           <div data-layout-unit="intro">
             {recipe.category && (
               <p className="recipe-kicker">{recipe.category}</p>
@@ -97,6 +110,7 @@ function RecipeContent({ recipe, imageUrls, presentation }: Props) {
             </div>
           )}
         </dl>
+        {!presentation.imageFirst && coverImage}
         {gallery.length > 0 && (
           <div data-layout-container className="recipe-gallery">
             {gallery.map((asset) => (
@@ -123,10 +137,21 @@ function RecipeContent({ recipe, imageUrls, presentation }: Props) {
               className="recipe-ingredient-group"
               key={group.id}
             >
-              {group.title && <h3>{group.title}</h3>}
+              {group.title &&
+                group.ingredients.some(
+                  (item) =>
+                    item.name.trim() ||
+                    item.amount !== undefined ||
+                    item.note?.trim(),
+                ) && <h3 data-layout-unit="ingredients">{group.title}</h3>}
               <ul>
                 {group.ingredients
-                  .filter((item) => item.name.trim())
+                  .filter(
+                    (item) =>
+                      item.name.trim() ||
+                      item.amount !== undefined ||
+                      item.note?.trim(),
+                  )
                   .map((item) => (
                     <li data-layout-unit="ingredients" key={item.id}>
                       <span>
@@ -150,31 +175,48 @@ function RecipeContent({ recipe, imageUrls, presentation }: Props) {
           <h2>Приготовление</h2>
           <ol>
             {recipe.steps
-              .filter((step) => step.instruction.trim() || step.title?.trim())
+              .filter(
+                (step) =>
+                  step.instruction.trim() ||
+                  step.title?.trim() ||
+                  step.note?.trim() ||
+                  step.durationMinutes !== undefined ||
+                  step.temperatureCelsius !== undefined ||
+                  (presentation.showStepImages &&
+                    step.assetIds?.some((id) => imageUrls[id])),
+              )
               .map((step) => (
                 <li data-layout-container key={step.id}>
                   <span className="recipe-step-number">
                     {String(recipe.steps.indexOf(step) + 1).padStart(2, '0')}
                   </span>
                   <div data-layout-container className="recipe-step-content">
-                    <div data-layout-unit="method">
-                      {step.title && <h3>{step.title}</h3>}
-                      <p>{step.instruction}</p>
-                      {(step.durationMinutes !== undefined ||
-                        step.temperatureCelsius !== undefined) && (
-                        <small>
-                          {[
-                            step.durationMinutes !== undefined &&
-                              `${step.durationMinutes} мин`,
-                            step.temperatureCelsius !== undefined &&
-                              `${step.temperatureCelsius} °C`,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </small>
-                      )}
-                      {step.note && <p className="recipe-note">{step.note}</p>}
-                    </div>
+                    {(step.title ||
+                      step.instruction ||
+                      step.note ||
+                      step.durationMinutes !== undefined ||
+                      step.temperatureCelsius !== undefined) && (
+                      <div data-layout-unit="method">
+                        {step.title && <h3>{step.title}</h3>}
+                        <p>{step.instruction}</p>
+                        {(step.durationMinutes !== undefined ||
+                          step.temperatureCelsius !== undefined) && (
+                          <small>
+                            {[
+                              step.durationMinutes !== undefined &&
+                                `${step.durationMinutes} мин`,
+                              step.temperatureCelsius !== undefined &&
+                                `${step.temperatureCelsius} °C`,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </small>
+                        )}
+                        {step.note && (
+                          <p className="recipe-note">{step.note}</p>
+                        )}
+                      </div>
+                    )}
                     {presentation.showStepImages &&
                       step.assetIds?.map((id) =>
                         imageUrls[id] ? (
@@ -205,14 +247,14 @@ function RecipeContent({ recipe, imageUrls, presentation }: Props) {
             data-layout-unit="extras"
             className="recipe-section recipe-nutrition"
           >
-            <h2>Пищевая ценность</h2>
+            <h2>Пищевая ценность · {basisLabels[recipe.nutrition.basis]}</h2>
             <div>
               {(
                 [
                   ['calories', 'ккал'],
-                  ['protein', 'белки'],
-                  ['fat', 'жиры'],
-                  ['carbohydrates', 'углеводы'],
+                  ['protein', 'г белков'],
+                  ['fat', 'г жиров'],
+                  ['carbohydrates', 'г углеводов'],
                 ] as const
               ).map(([key, label]) =>
                 recipe.nutrition?.[key] === undefined ? null : (

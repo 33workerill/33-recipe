@@ -27,6 +27,9 @@ function fixture() {
 
 describe('physical recipe pagination', () => {
   it('keeps every fixed format bounded; only Long Note is adaptive', () => {
+    expect(getPageGeometry('book-spread', 'landscape')).toEqual(
+      getPageGeometry('a4', 'portrait'),
+    )
     expect(getPageGeometry('a4', 'portrait')).toEqual({
       widthMm: 210,
       heightMm: 297,
@@ -108,4 +111,35 @@ describe('physical recipe pagination', () => {
       expect(output).toBe(text)
     },
   )
+  it('keeps emoji clusters intact when an instruction fills several pages', () => {
+    const { source, host } = fixture()
+    const cluster = '👩‍🍳'
+    source.innerHTML = `<div data-recipe-page-content><p data-layout-unit="method">${cluster.repeat(9)}</p></div>`
+    const pages = paginateRecipeElement(source, host, {
+      duplex: false,
+      fits: (page) =>
+        (page.querySelector('p[data-layout-unit]')?.textContent?.length ?? 0) <=
+        13,
+    })
+    expect(pages).toHaveLength(5)
+    for (const page of pages) {
+      const part = document.createElement('div')
+      part.innerHTML = page.html
+      expect(part.querySelector('[data-layout-unit]')?.textContent).toMatch(
+        /^(👩‍🍳)+$/u,
+      )
+    }
+  })
+  it('avoids orphaned ingredient headings and empty final running headers', () => {
+    const { source, host, fits } = fixture()
+    source.dataset.recipeTitle = 'Test'
+    source.innerHTML =
+      '<div data-recipe-page-content><p data-layout-unit="intro" data-height="25">Cover</p><p data-layout-unit="ingredients" data-height="85">Flour</p><h3 data-layout-unit="ingredients" data-height="10">Filling</h3><p data-layout-unit="ingredients" data-height="35">Berries</p></div>'
+    const pages = paginateRecipeElement(source, host, { duplex: true, fits })
+    expect(pages).toHaveLength(4)
+    expect(pages[1].html).not.toContain('Filling')
+    expect(pages[2].html).toContain('Filling')
+    expect(pages[2].html).toContain('Berries')
+    expect(pages[3].html).toBe('')
+  })
 })

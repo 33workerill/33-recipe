@@ -66,7 +66,7 @@ const longRecipe = {
 }
 const rootNode = document.getElementById('root')!
 rootNode.innerHTML =
-  '<label>Набор <select id="filter"><option value="all">Все форматы</option><option value="long-note">Long Note</option><option value="no-photo">A4 без фотографии</option><option value="long-token">A5 длинное слово</option></select></label><button id="run">Проверить все страницы</button><pre id="results">Готово к проверке</pre><div id="showcase"></div><div class="recipe-measurement"><div id="source"></div><div id="measure"></div></div>'
+  '<label>Набор <select id="filter"><option value="all">Все форматы</option><option value="extreme">Длинные заголовки и эмодзи</option><option value="long-note">Long Note</option><option value="no-photo">A4 без фотографии</option><option value="long-token">A5 длинное слово</option></select></label><button id="run">Проверить все страницы</button><pre id="results">Готово к проверке</pre><div id="showcase"></div><div class="recipe-measurement"><div id="source"></div><div id="measure"></div></div>'
 const sourceRoot = createRoot(document.getElementById('source')!)
 const showRoot = createRoot(document.getElementById('showcase')!)
 const host = document.getElementById('measure')!
@@ -75,6 +75,7 @@ const button = document.getElementById('run') as HTMLButtonElement
 const delay = () =>
   new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 button.onclick = async () => {
+  results.dataset.complete = 'false'
   button.disabled = true
   const report: Array<Record<string, unknown>> = []
   const orientations = ['portrait', 'landscape'] as const
@@ -104,30 +105,56 @@ button.onclick = async () => {
             !['a4', 'a5', 'a4-duplex', 'a5-duplex'].includes(formatId)
           )
             continue
+          if (
+            subset === 'extreme' &&
+            (content === 'long' ||
+              !['mini-card', 'a5-duplex', 'book-spread', 'long-note'].includes(
+                formatId,
+              ))
+          )
+            continue
           const presentation: RecipePresentation = {
             ...DEFAULT_PRESENTATION,
+            imageFirst: subset !== 'extreme',
             styleId,
             formatId,
             orientation,
             typographyScale: content === 'long' ? 1.2 : 1,
           }
           const current =
-            subset === 'long-token'
+            subset === 'extreme'
               ? {
                   ...recipe,
+                  title: 'Х'.repeat(650),
                   steps: recipe.steps.map((step, i) =>
                     i
                       ? step
                       : {
                           ...step,
                           instruction:
-                            'X'.repeat(2400) + ' ' + step.instruction,
+                            '👩‍🍳'.repeat(360) + ' ' + step.instruction,
                         },
                   ),
+                  ingredientGroups: recipe.ingredientGroups.map((group, i) =>
+                    i ? group : { ...group, title: 'Тесто '.repeat(95) },
+                  ),
                 }
-              : content === 'demo'
-                ? recipe
-                : longRecipe
+              : subset === 'long-token'
+                ? {
+                    ...recipe,
+                    steps: recipe.steps.map((step, i) =>
+                      i
+                        ? step
+                        : {
+                            ...step,
+                            instruction:
+                              'X'.repeat(2400) + ' ' + step.instruction,
+                          },
+                    ),
+                  }
+                : content === 'demo'
+                  ? recipe
+                  : longRecipe
           const activeImages = subset === 'no-photo' ? {} : imageUrls
           try {
             flushSync(() =>
@@ -154,6 +181,18 @@ button.onclick = async () => {
             const pages = paginateRecipeElement(source, host, {
               duplex: isDuplexFormat(formatId),
             })
+            if (formatId === 'long-note' && pages.length !== 1)
+              throw new Error('Long Note was split')
+            if (
+              isDuplexFormat(formatId) &&
+              (pages.length % 2 ||
+                pages.some(
+                  (page, i) =>
+                    page.sheet !== Math.floor(i / 2) ||
+                    page.side !== (i % 2 ? 'back' : 'front'),
+                ))
+            )
+              throw new Error('Invalid duplex sequence')
             const text = expected.map(() => '')
             let images = 0
             for (const page of pages) {
@@ -176,8 +215,14 @@ button.onclick = async () => {
                 throw new Error(`Geometry: ${errors.join(',')}`)
               for (const unit of node.querySelectorAll<HTMLElement>(
                 '[data-layout-unit]',
-              ))
+              )) {
+                if (
+                  unit.textContent?.includes('�') ||
+                  /[\ud800-\udfff]/u.test(unit.textContent ?? '')
+                )
+                  throw new Error('Invalid Unicode split')
                 text[Number(unit.dataset.layoutId)] += unit.textContent ?? ''
+              }
               images += node.querySelectorAll('img').length
             }
             if (expected.some((value, i) => value !== text[i]))

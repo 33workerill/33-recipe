@@ -1,4 +1,5 @@
 dist
+portable
 node_modules
 .vercel
 .local-previous
