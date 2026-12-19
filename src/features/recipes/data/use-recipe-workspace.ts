@@ -533,6 +533,19 @@ export function useRecipeWorkspace(repository?: RecipeRepository) {
     [repo, flush, refresh],
   )
 
+  const importRecipe = useCallback(
+    async (recipe: Recipe) => {
+      await prepareSwitch()
+      await repo.importAll([recipe])
+      const imported = await repo.get(recipe.id)
+      if (!imported) throw new Error('Импортированный рецепт не найден.')
+      replaceCurrent(imported)
+      markRecent(recipe.id)
+      await refresh()
+    },
+    [repo, prepareSwitch, replaceCurrent, markRecent, refresh],
+  )
+
   const reportError = useCallback((cause: unknown) => {
     setError(describeError(cause))
     setStatus('error')
@@ -584,6 +597,7 @@ export function useRecipeWorkspace(repository?: RecipeRepository) {
     updateImageAlt,
     exportBackup,
     importBackup,
+    importRecipe,
     reportError,
     setInputValidity,
   }

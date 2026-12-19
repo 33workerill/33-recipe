@@ -25,6 +25,7 @@ import { IngredientEditor } from '@/components/shell/IngredientEditor'
 import { NumericField } from '@/components/shell/NumericField'
 import { StepEditor } from '@/components/shell/StepEditor'
 import { ImageManager } from '@/components/shell/ImageManager'
+import { RecipeImportDialog } from '@/components/shell/RecipeImportDialog'
 import type { SaveStatus } from '@/features/recipes/data/use-recipe-workspace'
 import {
   validateCompleteRecipe,
@@ -39,6 +40,7 @@ type Props = {
   onChange: (change: (recipe: Recipe) => void) => void
   onSave: () => void
   onCreate: () => void
+  onImportRecipe: (recipe: Recipe) => Promise<void>
   onAddDemo?: () => void
   imageUrls: Record<string, string>
   onAddImage: (
@@ -337,6 +339,7 @@ export function EditorWorkspace({
   onChange,
   onSave,
   onCreate,
+  onImportRecipe,
   onAddDemo,
   imageUrls,
   onAddImage,
@@ -396,6 +399,7 @@ export function EditorWorkspace({
             <Button type="button" variant="primary" onClick={onCreate}>
               <Plus /> Новый рецепт
             </Button>
+            <RecipeImportDialog onImport={onImportRecipe} />
             {onAddDemo && (
               <Button type="button" variant="outline" onClick={onAddDemo}>
                 <FlaskConical /> Добавить тестовый рецепт
@@ -425,6 +429,7 @@ export function EditorWorkspace({
             </span>
           </div>
         </div>
+        <RecipeImportDialog compact onImport={onImportRecipe} />
         <Button
           variant="outline"
           size="sm"

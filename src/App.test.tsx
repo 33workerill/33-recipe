@@ -11,6 +11,7 @@ import App from '@/App'
 import { RecipeRepository } from '@/features/recipes/data/repository'
 import { DEMO_RECIPE_ID } from '@/features/recipes/data/development-recipe'
 import { ThemeProvider } from '@/theme/theme-provider'
+import { createEmptyRecipe } from '@/features/recipes/model'
 
 function renderShell() {
   return render(
@@ -24,6 +25,30 @@ describe('Recipe workspace', () => {
   beforeEach(() => {
     window.localStorage.clear()
     globalThis.indexedDB = new IDBFactory()
+  })
+
+  it('imports a recipe into the library and protects the existing ID', async () => {
+    renderShell()
+    const recipe = { ...createEmptyRecipe(), title: 'Импортированный рецепт' }
+    const importJson = (value: string) => {
+      fireEvent.click(screen.getByRole('button', { name: 'AI Import' }))
+      fireEvent.change(screen.getByLabelText('JSON рецепта'), {
+        target: { value },
+      })
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Импортировать рецепт' }),
+      )
+    }
+    importJson(JSON.stringify(recipe))
+    expect(await screen.findByLabelText('Название')).toHaveValue(recipe.title)
+    importJson(JSON.stringify({ ...recipe, title: 'Заменённый рецепт' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'с таким ID уже есть',
+    )
+    const stored = await new RecipeRepository().list()
+    expect(stored.map(({ recipe }) => recipe.title)).toEqual([
+      'Импортированный рецепт',
+    ])
   })
 
   it('creates an empty draft, autosaves edits, and reopens it after remount', async () => {
