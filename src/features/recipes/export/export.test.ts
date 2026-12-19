@@ -39,7 +39,12 @@ afterEach(() => {
 })
 
 function setup(patch: Partial<Settings> = {}) {
-  const style = { ...DEFAULT_PRESENTATION, formatId: 'a4' as const }
+  const style = {
+    ...DEFAULT_PRESENTATION,
+    formatId: 'a4' as const,
+    orientation: 'portrait' as const,
+    print: undefined,
+  }
   const settings = { ...defaults(style), layout: 'booklet' as const, ...patch }
   const pages = Array.from({ length: 5 }, (_, i) => ({
     html: '<p>' + i + '</p>',

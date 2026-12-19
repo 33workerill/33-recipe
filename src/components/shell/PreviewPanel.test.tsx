@@ -10,7 +10,12 @@ describe('recipe source and presentation settings', () => {
       <RecipeRenderer
         recipe={createDemoRecipe()}
         imageUrls={{}}
-        presentation={{ ...DEFAULT_PRESENTATION, formatId: 'a4' }}
+        presentation={{
+          ...DEFAULT_PRESENTATION,
+          formatId: 'a4',
+          orientation: 'portrait',
+          print: undefined,
+        }}
       />,
     )
     const page = container.querySelector('.recipe-paper')!

@@ -51,9 +51,9 @@ export type RecipePresentationPreset = {
 }
 
 export const DEFAULT_PRESENTATION: RecipePresentation = {
-  styleId: 'monochrome',
-  formatId: 'long-note',
-  orientation: 'portrait',
+  styleId: 'chef-sheet',
+  formatId: 'a4-cut',
+  orientation: 'landscape',
   accentColor: '#9b3f2b',
   typographyScale: 1,
   fontPair: 'modern',
@@ -63,6 +63,15 @@ export const DEFAULT_PRESENTATION: RecipePresentation = {
   showNotes: true,
   showTips: true,
   showStepImages: true,
+  print: {
+    preset: 'cut',
+    autoFit: true,
+    density: 'comfortable',
+    photoScale: 100,
+    marginMm: 7,
+    backMarginMm: 7,
+    cutLine: true,
+  },
 }
 
 export const STYLE_LABELS: Record<RecipeStyleId, string> = {

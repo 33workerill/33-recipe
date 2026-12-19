@@ -218,6 +218,11 @@ describe('Recipe workspace', () => {
       ),
     )
     await screen.findByRole('textbox', { name: 'Название' })
+    expect(screen.getByLabelText('Печатный макет')).toHaveValue('cut')
+    expect(screen.getByLabelText('Формат')).toHaveValue('a4-cut')
+    expect(
+      screen.getByRole('button', { name: "Chef's Sheet" }),
+    ).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByRole('button', { name: /Ингредиенты/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Добавить группу' }))
     fireEvent.click(screen.getByRole('button', { name: 'Добавить ингредиент' }))
