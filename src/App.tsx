@@ -87,6 +87,10 @@ function App() {
                     void workspace.flush().catch(() => undefined)
                   }}
                   onCreate={create}
+                  onImportRecipe={async (recipe) => {
+                    await workspace.importRecipe(recipe)
+                    setFocusTarget(null)
+                  }}
                   onAddDemo={addDemoRecipe}
                   imageUrls={workspace.imageUrls}
                   onAddImage={workspace.saveImage}
