@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Recipe } from '@/features/recipes/model'
 import { isDuplexFormat } from './layout'
 import { paginateRecipeElement, type MeasuredPage } from './pagination'
+import { measurePrint } from './measure-print'
 import type { RecipePresentation } from './types'
 
 export function usePagination(
@@ -43,9 +44,9 @@ export function usePagination(
           ),
         )
         if (cancelled) return
-        const pages = paginateRecipeElement(source, host, {
-          duplex,
-        })
+        const pages = presentation.print
+          ? measurePrint(source, host, presentation.print)
+          : paginateRecipeElement(source, host, { duplex })
         if (!cancelled) setResult({ key, pages, presentation, error: '' })
       } catch (error) {
         host.replaceChildren()

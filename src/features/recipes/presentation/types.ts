@@ -14,6 +14,7 @@ export const RECIPE_FORMATS = [
   'a5',
   'a4-duplex',
   'a5-duplex',
+  'a4-cut',
   'story',
   'note',
   'long-note',
@@ -40,6 +41,7 @@ export type RecipePresentation = {
   showNotes: boolean
   showTips: boolean
   showStepImages: boolean
+  print?: PrintSettings
 }
 
 export type RecipePresentationPreset = {
@@ -49,9 +51,9 @@ export type RecipePresentationPreset = {
 }
 
 export const DEFAULT_PRESENTATION: RecipePresentation = {
-  styleId: 'monochrome',
-  formatId: 'long-note',
-  orientation: 'portrait',
+  styleId: 'chef-sheet',
+  formatId: 'a4-cut',
+  orientation: 'landscape',
   accentColor: '#9b3f2b',
   typographyScale: 1,
   fontPair: 'modern',
@@ -61,6 +63,15 @@ export const DEFAULT_PRESENTATION: RecipePresentation = {
   showNotes: true,
   showTips: true,
   showStepImages: true,
+  print: {
+    preset: 'cut',
+    autoFit: true,
+    density: 'comfortable',
+    photoScale: 100,
+    marginMm: 7,
+    backMarginMm: 7,
+    cutLine: true,
+  },
 }
 
 export const STYLE_LABELS: Record<RecipeStyleId, string> = {
@@ -77,6 +88,7 @@ export const FORMAT_LABELS: Record<RecipeFormatId, string> = {
   a5: 'A5 · 148 × 210 мм',
   'a4-duplex': 'A4 Duplex · 2 стороны',
   'a5-duplex': 'A5 Duplex · 2 стороны',
+  'a4-cut': '33 CUT · 297 × 210 мм',
   story: 'Story · 9:16',
   note: 'Note · 4:5',
   'long-note': 'Long Note · адаптивная высота',
@@ -109,6 +121,10 @@ export function isPresentation(value: unknown): value is RecipePresentation {
     typeof item.showNutrition === 'boolean' &&
     typeof item.showNotes === 'boolean' &&
     typeof item.showTips === 'boolean' &&
-    typeof item.showStepImages === 'boolean'
+    typeof item.showStepImages === 'boolean' &&
+    (item.print === undefined
+      ? item.formatId !== 'a4-cut'
+      : isPrintSettings(item.print, item.formatId, item.orientation))
   )
 }
+import { isPrintSettings, type PrintSettings } from './print-layouts'

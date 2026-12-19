@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import type { Recipe } from '@/features/recipes/model'
 import {
   getPageGeometry,
+  type PrintDensity,
   isDuplexFormat,
   type RecipePresentation,
 } from './index'
@@ -31,6 +32,7 @@ type Props = {
   pageIndex?: number
   side?: 'single' | 'front' | 'back'
   pageHtml?: string
+  density?: PrintDensity
 }
 
 function RecipeContent({ recipe, imageUrls, presentation }: Props) {
@@ -309,13 +311,20 @@ export function RecipeRenderer({
   pageIndex = 0,
   side = 'single',
   pageHtml,
+  density = presentation.print?.density,
 }: Props) {
   const geometry = getPageGeometry(
     presentation.formatId,
     presentation.orientation,
   )
   const duplex = isDuplexFormat(presentation.formatId)
+  const print = presentation.print
   const cssVars = {
+    ...(print && {
+      '--print-margin': `${print.marginMm}mm`,
+      '--print-back-margin': `${print.backMarginMm}mm`,
+      '--print-photo-scale': print.photoScale / 100,
+    }),
     '--recipe-accent': presentation.accentColor,
     '--recipe-scale': presentation.typographyScale,
     '--page-width': `${geometry.widthMm}mm`,
@@ -325,6 +334,9 @@ export function RecipeRenderer({
     <article
       aria-label={`Лист ${pageIndex + 1}${duplex ? ` · ${side === 'front' ? 'лицевая сторона' : 'оборотная сторона'}` : ''}`}
       className={`recipe-paper recipe-style-${presentation.styleId} recipe-format-${presentation.formatId} recipe-font-${presentation.fontPair} ${duplex ? 'recipe-duplex-side' : ''} ${side === 'front' ? 'recipe-side-front' : ''} ${side === 'back' ? 'recipe-side-back' : ''}`}
+      data-print-preset={print?.preset}
+      data-density={density}
+      data-cut-line={print?.preset === 'cut' && print.cutLine ? '' : undefined}
       data-orientation={presentation.orientation}
       data-page-number={pageIndex + 1}
       data-side={side}

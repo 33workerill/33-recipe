@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import App from '@/App'
 import { RecipeRepository } from '@/features/recipes/data/repository'
 import { DEMO_RECIPE_ID } from '@/features/recipes/data/development-recipe'
+import { STARTER_RECIPE_IDS } from '@/features/recipes/data/starter-recipes'
 import { ThemeProvider } from '@/theme/theme-provider'
 import { createEmptyRecipe } from '@/features/recipes/model'
 
@@ -145,6 +146,40 @@ describe('Recipe workspace', () => {
     expect(demoRecords).toHaveLength(1)
   })
 
+  it('adds twelve starter recipes once and opens one in the editor', async () => {
+    renderShell()
+    const navigation = screen.getByRole('navigation', {
+      name: 'Основная навигация',
+    })
+    fireEvent.click(
+      within(navigation).getByRole('button', { name: 'Мои рецепты' }),
+    )
+    await screen.findByRole('heading', { level: 1, name: 'Мои рецепты' })
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Добавить 12 рецептов' }),
+    )
+    await waitFor(async () => {
+      expect((await new RecipeRepository().list()).length).toBe(12)
+    })
+    expect(
+      await screen.findByText('Омлет с помидорами и зеленью'),
+    ).toBeInTheDocument()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Добавить 12 рецептов' }),
+    )
+    await waitFor(async () => {
+      const records = await new RecipeRepository().list()
+      expect(records).toHaveLength(12)
+      expect(new Set(records.map(({ recipe }) => recipe.id))).toEqual(
+        new Set(STARTER_RECIPE_IDS),
+      )
+    })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Открыть' })[0])
+    expect(
+      await screen.findByRole('textbox', { name: 'Название' }),
+    ).not.toHaveValue('')
+  })
+
   it('keeps editing, live preview and presentation mounted together', async () => {
     renderShell()
     fireEvent.click(
@@ -183,6 +218,11 @@ describe('Recipe workspace', () => {
       ),
     )
     await screen.findByRole('textbox', { name: 'Название' })
+    expect(screen.getByLabelText('Печатный макет')).toHaveValue('cut')
+    expect(screen.getByLabelText('Формат')).toHaveValue('a4-cut')
+    expect(
+      screen.getByRole('button', { name: "Chef's Sheet" }),
+    ).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByRole('button', { name: /Ингредиенты/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Добавить группу' }))
     fireEvent.click(screen.getByRole('button', { name: 'Добавить ингредиент' }))

@@ -7,6 +7,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { PrintLayoutControls } from '@/components/shell/PrintLayoutControls'
 import {
   DEFAULT_PRESENTATION,
   FORMAT_LABELS,
@@ -59,7 +60,13 @@ export function PresentationSettings({
     value: RecipePresentation[K],
   ) => {
     setActivePreset('')
-    onChange({ ...presentation, [key]: value })
+    onChange({
+      ...presentation,
+      ...((key === 'formatId' || key === 'orientation') && {
+        print: undefined,
+      }),
+      [key]: value,
+    })
   }
   const reset = () => {
     setActivePreset('')
@@ -172,7 +179,10 @@ export function PresentationSettings({
               }
               className="h-10 w-full rounded-lg border border-input bg-background px-3"
             >
-              {RECIPE_FORMATS.map((format) => (
+              {RECIPE_FORMATS.filter(
+                (format) =>
+                  format !== 'a4-cut' || presentation.formatId === format,
+              ).map((format) => (
                 <option key={format} value={format}>
                   {FORMAT_LABELS[format].split(' · ')[0]}
                 </option>
@@ -207,27 +217,35 @@ export function PresentationSettings({
               Сбросить
             </Button>
           </div>
-          {['a4', 'a5', 'a4-duplex', 'a5-duplex'].includes(
-            presentation.formatId,
-          ) && (
-            <label className="block space-y-1.5 text-sm">
-              Ориентация
-              <select
-                aria-label="Ориентация"
-                value={presentation.orientation}
-                onChange={(event) =>
-                  update(
-                    'orientation',
-                    event.target.value as RecipePresentation['orientation'],
-                  )
-                }
-                className="h-10 w-full rounded-lg border border-input bg-background px-3"
-              >
-                <option value="portrait">Книжная</option>
-                <option value="landscape">Альбомная</option>
-              </select>
-            </label>
-          )}
+          <PrintLayoutControls
+            presentation={presentation}
+            onChange={(next) => {
+              setActivePreset('')
+              onChange(next)
+            }}
+          />
+          {!presentation.print &&
+            ['a4', 'a5', 'a4-duplex', 'a5-duplex'].includes(
+              presentation.formatId,
+            ) && (
+              <label className="block space-y-1.5 text-sm">
+                Ориентация
+                <select
+                  aria-label="Ориентация"
+                  value={presentation.orientation}
+                  onChange={(event) =>
+                    update(
+                      'orientation',
+                      event.target.value as RecipePresentation['orientation'],
+                    )
+                  }
+                  className="h-10 w-full rounded-lg border border-input bg-background px-3"
+                >
+                  <option value="portrait">Книжная</option>
+                  <option value="landscape">Альбомная</option>
+                </select>
+              </label>
+            )}
           <div className="grid grid-cols-[minmax(0,1fr)_4rem] gap-3">
             <label className="order-last text-sm">
               Акцент

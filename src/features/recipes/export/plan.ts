@@ -61,6 +61,10 @@ export function planExport(
   if (!Number.isInteger(count) || count < 1)
     throw new Error('Нет страниц для экспорта.')
   const { layout, pass, page } = settings
+  if (style.formatId === 'a4-cut' && layout !== 'pages')
+    throw new Error(
+      '33 CUT печатается как альбомный лист A4 с двумя карточками.',
+    )
   const geometry = getPageGeometry(style.formatId, style.orientation)
   const source = {
     widthMm: geometry.widthMm,

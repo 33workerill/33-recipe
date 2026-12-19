@@ -4,6 +4,7 @@ export type MeasuredPage = {
   side: 'single' | 'front' | 'back'
   sheet: number
   heightPx: number
+  density?: import('./print-layouts').PrintDensity
 }
 
 type Unit = { id: string; node: HTMLElement; flow: string }
@@ -13,6 +14,25 @@ type Selection = Map<string, HTMLElement>
 // scrollHeight alone misses overflowing descendants of shrinking flex/grid items.
 export function pageGeometryViolations(page: HTMLElement): string[] {
   const content = page.querySelector<HTMLElement>('[data-recipe-page-content]')!
+  const cards = Array.from(
+    content.querySelectorAll<HTMLElement>(':scope > [data-print-card]'),
+  )
+  if (cards.length) {
+    const sheet = page.getBoundingClientRect()
+    const midpoint = (sheet.left + sheet.right) / 2
+    return cards.flatMap((card, index) => {
+      const box = card.getBoundingClientRect()
+      const inside =
+        box.top >= sheet.top - 0.5 &&
+        box.bottom <= sheet.bottom + 0.5 &&
+        (index === 0
+          ? box.left >= sheet.left - 0.5 && box.right <= midpoint + 0.5
+          : box.left >= midpoint - 0.5 && box.right <= sheet.right + 0.5)
+      return inside
+        ? pageGeometryViolations(card)
+        : ['Карточка выходит за пределы своей половины']
+    })
+  }
   const box = content.getBoundingClientRect()
   const style = getComputedStyle(content)
   const left =
@@ -129,6 +149,9 @@ export function paginateRecipeElement(
   options: {
     duplex: boolean
     fits?: (page: HTMLElement) => boolean
+    /** Attempt a complete page without paginating or splitting blocks. */
+    singlePageOnly?: boolean
+    runningTitle?: string
   },
 ): MeasuredPage[] {
   const template = source.cloneNode(true) as HTMLElement
@@ -169,12 +192,18 @@ export function paginateRecipeElement(
       'recipe-side-back',
       options.duplex && pageFace % 2 === 1,
     )
-    if (pageFace > 0 && items.size && !content.querySelector('.recipe-intro')) {
+    if (
+      (pageFace > 0 || options.runningTitle) &&
+      items.size &&
+      !content.querySelector('.recipe-intro')
+    ) {
       const title = document.createElement('p')
       title.className = 'recipe-continuation-title'
       const name = source.dataset.recipeTitle?.trim()
       // Only the running header is optional. The full title belongs to the intro.
-      title.textContent = name && name.length <= 60 ? name : 'Продолжение'
+      title.textContent =
+        options.runningTitle ??
+        (name && name.length <= 60 ? name : 'Продолжение')
       content.prepend(title)
     }
     host.replaceChildren(page)
@@ -265,6 +294,10 @@ export function paginateRecipeElement(
       host.replaceChildren()
       return pages
     }
+  }
+  if (options.singlePageOnly) {
+    host.replaceChildren()
+    return []
   }
   const intro = units.filter((unit) => unit.flow === 'intro')
   const ingredients = units.filter((unit) => unit.flow === 'ingredients')

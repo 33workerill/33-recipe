@@ -7,6 +7,7 @@ import {
 import { createBackup, parseBackup } from '@/features/recipes/data/backup'
 import { duplicateRecipe } from '@/features/recipes/data/duplicate'
 import { processImageFile } from '@/features/recipes/data/image-file'
+import { createStarterRecipes } from '@/features/recipes/data/starter-recipes'
 import {
   RecipeRepository,
   type StoredImage,
@@ -63,6 +64,7 @@ export function useRecipeWorkspace(repository?: RecipeRepository) {
   const invalidInputsRef = useRef(new Set<string>())
   const seenImageSelectionsRef = useRef(new Map<string, string | null>())
   const demoCreationRef = useRef<Promise<void> | null>(null)
+  const starterCreationRef = useRef<Promise<void> | null>(null)
 
   const replaceCurrent = useCallback((value: StoredRecipe | null) => {
     currentRef.current = value
@@ -288,6 +290,29 @@ export function useRecipeWorkspace(repository?: RecipeRepository) {
     void operation.then(clearOperation, clearOperation)
     return operation
   }, [open, prepareSwitch, refresh, repo])
+
+  const addStarterRecipes = useCallback(() => {
+    if (starterCreationRef.current) return starterCreationRef.current
+    const operation = (async () => {
+      await prepareSwitch()
+      for (const recipe of createStarterRecipes()) {
+        if (await repo.get(recipe.id)) continue
+        try {
+          await repo.save(recipe, null)
+        } catch (cause) {
+          if (!(await repo.get(recipe.id))) throw cause
+        }
+      }
+      await refresh()
+    })()
+    starterCreationRef.current = operation
+    const clearOperation = () => {
+      if (starterCreationRef.current === operation)
+        starterCreationRef.current = null
+    }
+    void operation.then(clearOperation, clearOperation)
+    return operation
+  }, [prepareSwitch, refresh, repo])
 
   const remove = useCallback(
     async (item: StoredRecipe) => {
@@ -589,6 +614,7 @@ export function useRecipeWorkspace(repository?: RecipeRepository) {
     open,
     create,
     addDemoRecipe,
+    addStarterRecipes,
     remove,
     duplicate,
     saveImage,

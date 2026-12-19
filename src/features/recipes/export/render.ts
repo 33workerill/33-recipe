@@ -40,6 +40,7 @@ export function makePage(source: HTMLElement, pages: MeasuredPage[]) {
     paper.classList.toggle('recipe-side-front', page.side === 'front')
     paper.classList.toggle('recipe-side-back', page.side === 'back')
     paper.dataset.side = page.side
+    if (page.density) paper.dataset.density = page.density
     paper.dataset.pageNumber = String(page.sheet + 1)
     paper.removeAttribute('aria-label')
     paper.removeAttribute('data-recipe-title')

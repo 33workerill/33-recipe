@@ -10,7 +10,12 @@ import {
   type Settings,
 } from './plan'
 
-const a4 = { ...DEFAULT_PRESENTATION, formatId: 'a4' as const }
+const a4 = {
+  ...DEFAULT_PRESENTATION,
+  formatId: 'a4' as const,
+  orientation: 'portrait' as const,
+  print: undefined,
+}
 const plan = (count: number, settings: Partial<Settings> = {}) =>
   planExport(a4, count, 1122, {
     ...defaults(a4),
@@ -86,16 +91,17 @@ describe('recipe print plan', () => {
     })
   })
   it('uses actual adaptive height and excludes unprintable folding modes', () => {
-    const note = planExport(
-      DEFAULT_PRESENTATION,
-      1,
-      1920,
-      defaults(DEFAULT_PRESENTATION),
-    )
+    const longNote = {
+      ...DEFAULT_PRESENTATION,
+      formatId: 'long-note' as const,
+      orientation: 'portrait' as const,
+      print: undefined,
+    }
+    const note = planExport(longNote, 1, 1920, defaults(longNote))
     expect(note.paper.heightMm).toBe(508)
     expect(() =>
-      planExport(DEFAULT_PRESENTATION, 1, 1920, {
-        ...defaults(DEFAULT_PRESENTATION),
+      planExport(longNote, 1, 1920, {
+        ...defaults(longNote),
         layout: 'booklet',
       }),
     ).toThrow()

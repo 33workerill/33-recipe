@@ -175,7 +175,7 @@ function Options({
             }
           >
             <option value="pages">Страницы по порядку</option>
-            {style.formatId !== 'long-note' && (
+            {style.formatId !== 'long-note' && style.formatId !== 'a4-cut' && (
               <option value="duplex">Двусторонняя печать</option>
             )}
             {canFold(style) && <option value="booklet">Брошюра A4 → A5</option>}

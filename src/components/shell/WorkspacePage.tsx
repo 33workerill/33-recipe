@@ -25,6 +25,7 @@ type Props = {
   loading: boolean
   onCreate: () => void
   onAddDemo: () => void
+  onAddStarters: () => void
   onOpen: (id: string) => void
   onDuplicate: (id: string) => void
   onDelete: (item: StoredRecipe) => void
@@ -212,6 +213,7 @@ export function WorkspacePage({
   loading,
   onCreate,
   onAddDemo,
+  onAddStarters,
   onOpen,
   onDuplicate,
   onDelete,
@@ -274,9 +276,18 @@ export function WorkspacePage({
               )}
               <div className="flex flex-wrap gap-2">
                 {section === 'recipes' && (
-                  <Button type="button" variant="outline" onClick={onAddDemo}>
-                    <FlaskConical /> Добавить тестовый рецепт
-                  </Button>
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={onAddStarters}
+                    >
+                      Добавить 12 рецептов
+                    </Button>
+                    <Button type="button" variant="outline" onClick={onAddDemo}>
+                      <FlaskConical /> Добавить тестовый рецепт
+                    </Button>
+                  </>
                 )}
                 <Button type="button" variant="primary" onClick={onCreate}>
                   <Plus /> Новый рецепт
