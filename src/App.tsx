@@ -41,6 +41,8 @@ function App() {
   const open = (id: string) => switchAfter(workspace.open(id))
   const duplicate = (id: string) => switchAfter(workspace.duplicate(id))
   const addDemoRecipe = () => switchAfter(workspace.addDemoRecipe())
+  const addStarterRecipes = () =>
+    switchAfter(workspace.addStarterRecipes(), 'recipes')
 
   return (
     <div className="flex min-h-svh min-w-0 bg-background text-foreground">
@@ -155,6 +157,7 @@ function App() {
             loading={workspace.loading}
             onCreate={create}
             onAddDemo={addDemoRecipe}
+            onAddStarters={addStarterRecipes}
             onOpen={open}
             onDuplicate={duplicate}
             onDelete={(item) => {
