@@ -5,6 +5,7 @@ import { createDemoRecipe } from '@/features/recipes/data/development-recipe'
 import { pizzaRecipe } from '@/features/recipes/model/__fixtures__/recipes'
 import {
   DEFAULT_PRESENTATION,
+  applyPrintPreset,
   RECIPE_STYLES,
   RECIPE_FORMATS,
   getPageGeometry,
@@ -15,6 +16,7 @@ import {
   paginateRecipeElement,
   pageGeometryViolations,
 } from '@/features/recipes/presentation/pagination'
+import { measurePrint } from '@/features/recipes/presentation/measure-print'
 import { PreviewPanel } from '@/components/shell/PreviewPanel'
 import { defaults, planExport, pixelSize } from '@/features/recipes/export/plan'
 import {
@@ -78,6 +80,7 @@ rootNode.innerHTML =
 const sourceRoot = createRoot(document.getElementById('source')!)
 const filter = document.querySelector<HTMLSelectElement>('#filter')!
 filter.add(new Option('Экспорт PNG и JPEG', 'export'))
+filter.add(new Option('Печатные макеты', 'print'))
 const showRoot = createRoot(document.getElementById('showcase')!)
 const host = document.getElementById('measure')!
 const results = document.getElementById('results')!
@@ -88,11 +91,192 @@ button.onclick = async () => {
   results.dataset.complete = 'false'
   button.disabled = true
   const report: Array<Record<string, unknown>> = []
+  if (filter.value === 'print') {
+    for (const styleId of RECIPE_STYLES) {
+      for (const [preset, size] of [
+        ['cut', 'a4'],
+        ['duplex', 'a4'],
+        ['duplex', 'a5'],
+        ['classic', 'a4'],
+        ['compact', 'a5'],
+      ] as const) {
+        const presentation = applyPrintPreset(
+          { ...DEFAULT_PRESENTATION, styleId },
+          preset,
+          size,
+        )
+        const short = {
+          ...recipe,
+          title: 'Пицца',
+          steps: recipe.steps
+            .slice(0, 2)
+            .map((step) => ({ ...step, assetIds: [] })),
+          ingredientGroups: recipe.ingredientGroups.slice(0, 1),
+          assets: [],
+          notes: '',
+          tips: '',
+          nutrition: undefined,
+        }
+        const many = {
+          ...longRecipe,
+          title: 'Пицца с очень длинным названием '.repeat(15),
+          ingredientGroups: Array.from({ length: 6 }, (_, groupIndex) => ({
+            ...recipe.ingredientGroups[groupIndex % 2],
+            id: 'group-' + groupIndex,
+            ingredients: recipe.ingredientGroups[
+              groupIndex % 2
+            ].ingredients.map((item, itemIndex) => ({
+              ...item,
+              id: 'ingredient-' + groupIndex + '-' + itemIndex,
+            })),
+          })),
+        }
+        for (const sets of ['short', 'ordinary', 'long'] as const) {
+          const current =
+            sets === 'short' ? short : sets === 'ordinary' ? recipe : many
+          const label = { styleId, preset, size, content: sets }
+          try {
+            flushSync(() =>
+              sourceRoot.render(
+                <RecipeRenderer
+                  recipe={current}
+                  presentation={presentation}
+                  imageUrls={imageUrls}
+                />,
+              ),
+            )
+            const source = document.querySelector<HTMLElement>(
+              '#source .recipe-paper',
+            )!
+            await document.fonts.ready
+            await Promise.all(
+              [...source.querySelectorAll('img')].map((img) => img.decode()),
+            )
+            const pages = measurePrint(source, host, presentation.print!)
+            const getPage = makePage(source, pages)
+            const geometry = getPageGeometry(
+              presentation.formatId,
+              presentation.orientation,
+            )
+            const text = []
+            const stepText = new Map<string, string>()
+            let photos = 0
+            for (const [index, measured] of pages.entries()) {
+              const paper = await getPage(index)
+              host.replaceChildren(paper)
+              const box = paper.getBoundingClientRect()
+              const pxPerMm = 96 / 25.4
+              if (
+                Math.abs(box.width / pxPerMm - geometry.widthMm) > 0.05 ||
+                Math.abs(box.height / pxPerMm - geometry.heightMm) > 0.05
+              )
+                throw new Error('Неправильный размер листа')
+              const issues = pageGeometryViolations(paper)
+              if (issues.length) throw new Error(issues.slice(0, 5).join(', '))
+              if (preset === 'cut' || preset === 'duplex') {
+                const front =
+                  preset === 'cut'
+                    ? paper.querySelector('[data-print-part=front]')
+                    : measured.side === 'front'
+                      ? paper
+                      : null
+                const back =
+                  preset === 'cut'
+                    ? paper.querySelector('[data-print-part=back]')
+                    : measured.side === 'back'
+                      ? paper
+                      : null
+                if (
+                  front?.querySelector(
+                    '.recipe-method,.recipe-notes,.recipe-callout',
+                  ) ||
+                  back?.querySelector(
+                    '.recipe-ingredients,.recipe-nutrition,.recipe-intro,.recipe-cover',
+                  )
+                )
+                  throw new Error('Содержимое попало на чужую сторону')
+                if (
+                  preset === 'cut' &&
+                  (!front ||
+                    !back ||
+                    Math.abs(
+                      front.getBoundingClientRect().width / pxPerMm - 148,
+                    ) > 0.05)
+                )
+                  throw new Error('Некорректные карточки A5')
+              }
+              for (const node of paper.querySelectorAll(
+                '.recipe-step-content,.recipe-ingredient-group li,.recipe-notes,.recipe-callout,.recipe-nutrition,.recipe-intro',
+              )) {
+                if (parseFloat(getComputedStyle(node).fontSize) < 10.65)
+                  throw new Error('Мелкий основной текст')
+              }
+              photos += paper.querySelectorAll('img').length
+              for (const item of paper.querySelectorAll<HTMLElement>(
+                '.recipe-method li[data-anchor]',
+              )) {
+                const key = item.dataset.anchor!
+                const instructions = Array.from(
+                  item.querySelectorAll('p:not(.recipe-note)'),
+                  (node) => node.textContent ?? '',
+                ).join('')
+                stepText.set(key, (stepText.get(key) ?? '') + instructions)
+              }
+              text.push(paper.textContent)
+            }
+            const compact = (value: string) => value.replace(/\s+/g, '')
+            const combined = compact(text.join(''))
+            for (const step of current.steps) {
+              if (
+                compact(stepText.get(step.id) ?? '') !==
+                compact(step.instruction)
+              )
+                throw new Error('Изменён текст шага')
+            }
+            for (const { ingredients } of current.ingredientGroups) {
+              for (const ingredient of ingredients) {
+                if (!combined.includes(compact(ingredient.name)))
+                  throw new Error('Потерян ингредиент')
+              }
+            }
+            if (photos !== (sets === 'short' ? 0 : 2))
+              throw new Error('Потеряна фотография')
+            const target = preset === 'duplex' ? 2 : 1
+            if (sets === 'short' && pages.length !== target)
+              throw new Error('Короткий рецепт занял лишние листы')
+            if (sets === 'long' && pages.length <= target)
+              throw new Error('Отсутствует продолжение')
+            report.push({
+              ...label,
+              pass: true,
+              pages: pages.length,
+              density: pages[0].density,
+            })
+          } catch (error) {
+            report.push({ ...label, pass: false, error: String(error) })
+          } finally {
+            host.replaceChildren()
+          }
+          await delay()
+        }
+      }
+    }
+    results.textContent = JSON.stringify(
+      report.filter((item) => !item.pass),
+      null,
+      2,
+    )
+    results.dataset.report = JSON.stringify(report)
+    results.dataset.complete = 'true'
+    button.disabled = false
+    return
+  }
   const orientations = ['portrait', 'landscape'] as const
   for (const styleId of RECIPE_STYLES)
     for (const formatId of RECIPE_FORMATS)
       for (const orientation of orientations)
         for (const content of ['demo', 'long'] as const) {
+          if (formatId === 'a4-cut') continue
           const subset = (
             document.getElementById('filter') as HTMLSelectElement
           ).value

@@ -12,6 +12,8 @@ export function getPageGeometry(
 ): PageGeometry {
   const page: PageGeometry = (() => {
     switch (formatId) {
+      case 'a4-cut':
+        return { widthMm: 297, heightMm: 210, adaptive: false }
       case 'book-spread':
       case 'a4':
       case 'a4-duplex':
@@ -35,7 +37,9 @@ export function getPageGeometry(
   if (
     orientation === 'landscape' &&
     !page.adaptive &&
-    !['story', 'note', 'square', 'mini-card', 'book-spread'].includes(formatId)
+    !['story', 'note', 'square', 'mini-card', 'book-spread', 'a4-cut'].includes(
+      formatId,
+    )
   ) {
     return { ...page, widthMm: page.heightMm, heightMm: page.widthMm }
   }

@@ -13,6 +13,8 @@ import { Button } from '@/components/ui/button'
 import { RecipeRenderer } from '@/features/recipes/presentation/RecipeRenderer'
 import {
   FORMAT_LABELS,
+  PRINT_PRESETS,
+  applyPrintPreset,
   getPageGeometry,
   isDuplexFormat,
   type RecipePresentation,
@@ -38,11 +40,13 @@ export function PreviewPanel({
   imageUrls,
   presentation,
   focusTarget,
+  onPresentationChange,
 }: {
   recipe: Recipe | null
   imageUrls: Record<string, string>
   focusTarget?: { id: string } | null
   presentation: RecipePresentation
+  onPresentationChange?: (presentation: RecipePresentation) => void
 }) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const [viewport, setViewport] = useState({ width: 0, height: 0 })
@@ -67,6 +71,8 @@ export function PreviewPanel({
   const spread = presentation.formatId === 'book-spread' && wide
   const stride = duplex || spread ? 2 : 1
   const pages = Math.max(1, Math.ceil(measuredPages.length / stride))
+  const print = displayedStyle.print
+  const printContinues = Boolean(print && pages > 1)
   // Manual page/side stays selected until the user focuses another recipe field.
   const follow =
     focusTarget && manual?.target !== focusTarget ? focusTarget.id : null
@@ -172,7 +178,9 @@ export function PreviewPanel({
           <div className="flex min-w-0 items-center gap-2">
             <h2 className="text-base font-semibold">Предпросмотр</h2>
             <span className="truncate text-xs text-muted-foreground">
-              {FORMAT_LABELS[presentation.formatId].split(' · ')[0]}
+              {presentation.print
+                ? PRINT_PRESETS[presentation.print.preset]
+                : FORMAT_LABELS[presentation.formatId].split(' · ')[0]}
             </span>
           </div>
           <Button
@@ -343,7 +351,35 @@ export function PreviewPanel({
             {error}
           </p>
         )}
-        {duplex && pages > 1 && (
+        {ready && printContinues && (
+          <div className="flex flex-wrap items-center gap-x-2 px-3 pb-2 text-xs text-muted-foreground">
+            <p role="status">
+              Рецепт занимает {pages} л. Продолжение уже в макете и экспорте.
+            </p>
+            {onPresentationChange && print && (
+              <button
+                type="button"
+                className="rounded underline underline-offset-2"
+                onClick={() =>
+                  onPresentationChange(
+                    print.preset === 'compact'
+                      ? applyPrintPreset(presentation, 'classic')
+                      : applyPrintPreset(presentation, 'duplex', 'a4'),
+                  )
+                }
+                hidden={
+                  print.preset === 'duplex' &&
+                  presentation.formatId === 'a4-duplex'
+                }
+              >
+                {print.preset === 'compact'
+                  ? 'Попробовать 33 CLASSIC'
+                  : 'Попробовать 33 DUPLEX A4'}
+              </button>
+            )}
+          </div>
+        )}
+        {duplex && pages > 1 && !print && (
           <p
             role="status"
             className="studio-warning text-center text-xs text-muted-foreground"
@@ -380,6 +416,7 @@ export function PreviewPanel({
                   presentation={displayedStyle}
                   pageIndex={duplex ? activePageIndex : index}
                   side={measuredPages[index]?.side ?? 'single'}
+                  density={measuredPages[index]?.density}
                   pageHtml={
                     measuredPages[index]?.html ?? (recipe ? '' : undefined)
                   }
@@ -414,6 +451,7 @@ export function PreviewPanel({
                   presentation={presentation}
                   pageIndex={page.sheet}
                   side={page.side}
+                  density={page.density}
                   pageHtml={page.html}
                 />
               ))}

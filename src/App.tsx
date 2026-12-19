@@ -137,6 +137,7 @@ function App() {
                     imageUrls={workspace.imageUrls}
                     presentation={presentation}
                     focusTarget={focusTarget}
+                    onPresentationChange={setPresentation}
                   />
                   <PresentationSettings
                     presentation={presentation}
